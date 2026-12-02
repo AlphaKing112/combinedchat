@@ -12,20 +12,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto&family=Outfit&family=Poppins&family=Nunito&family=Montserrat&family=Oswald&family=Bebas+Neue&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=39">
+    <link rel="stylesheet" href="style.css?v=40">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=39"></script>
-    <script src="js/utils.js?v=39"></script>
-    <script src="js/chat.js?v=39"></script>
-    <script src="js/overlay.js?v=39"></script>
-    <script src="js/platforms.js?v=39"></script>
-    <script src="js/moderation.js?v=39"></script>
-    <script src="js/polls.js?v=39"></script>
-    <script src="js/tabs.js?v=39"></script>
-    <script src="app.js?v=39"></script>
+    <script src="connection.js?v=40"></script>
+    <script src="js/utils.js?v=40"></script>
+    <script src="js/chat.js?v=40"></script>
+    <script src="js/overlay.js?v=40"></script>
+    <script src="js/platforms.js?v=40"></script>
+    <script src="js/moderation.js?v=40"></script>
+    <script src="js/polls.js?v=40"></script>
+    <script src="js/tabs.js?v=40"></script>
+    <script src="app.js?v=40"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -289,60 +289,20 @@
     <!-- Container for User-Added Custom Website Views -->
     <div id="customViewsContainer"></div>
 
-    <!-- Modal for Adding Custom Page -->
+    <!-- Modal for Adding Custom Page (Streamlined 1-field URL entry) -->
     <div id="addPageModalOverlay" class="tab-modal-overlay" style="display: none;" onclick="if(event.target===this) closeAddPageModal()">
         <div class="tab-modal-card">
             <div class="tab-modal-header">
-                <h3><span>🌐</span> Add URL (Top: Web | Bottom: Chat)</h3>
+                <h3><span>🌐</span> Open URL in Split View</h3>
                 <button class="tab-modal-close" onclick="closeAddPageModal()">✕</button>
             </div>
             <div class="tab-modal-body">
-                <label style="margin-top: 0;">Quick Presets</label>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('youtube')">🔴 YouTube</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('kick')">💚 Kick</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('twitch')">💜 Twitch</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('tiktok')">🎵 TikTok</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('streamelements')">⚡ StreamElements</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('spotify')">🟢 Spotify</button>
-                    <button type="button" class="quick-preset-chip" onclick="setQuickPreset('wiki')">📖 Wikipedia</button>
-                </div>
-
-                <label for="newTabUrl">Website or Stream URL</label>
-                <input type="text" id="newTabUrl" placeholder="Enter any URL (e.g. kick.com, youtube.com, wikipedia.org)..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewTab();}">
-
-                <label for="newTabTitle">Tab Title (Optional)</label>
-                <input type="text" id="newTabTitle" placeholder="Auto-detected from URL if left empty" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewTab();}">
-
-                <div style="margin-top: 14px; padding: 10px 12px; background: rgba(88, 166, 255, 0.08); border: 1px solid rgba(88, 166, 255, 0.2); border-radius: 8px; font-size: 0.82em; color: #9bb0d3; line-height: 1.45;">
-                    💡 <strong>Any URL works:</strong> Video platforms (YouTube, Twitch, Kick) auto-convert to responsive embed players. General websites auto-enable the built-in <strong>Unframe Proxy</strong> to bypass anti-embedding blocks.
-                </div>
+                <label for="newTabUrl" style="margin-top: 0;">Website URL or Search</label>
+                <input type="text" id="newTabUrl" placeholder="https://example.com or search term..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewTab();}">
             </div>
             <div class="tab-modal-footer">
                 <button class="tab-btn-secondary" onclick="closeAddPageModal()">Cancel</button>
-                <button class="tab-btn-primary" onclick="saveNewTab()">Open Split View 🚀</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal for Editing Custom Page -->
-    <div id="editPageModalOverlay" class="tab-modal-overlay" style="display: none;" onclick="if(event.target===this) closeEditPageModal()">
-        <div class="tab-modal-card">
-            <div class="tab-modal-header">
-                <h3><span>✏️</span> Edit Website Page</h3>
-                <button class="tab-modal-close" onclick="closeEditPageModal()">✕</button>
-            </div>
-            <div class="tab-modal-body">
-                <input type="hidden" id="editTabId">
-                <label for="editTabUrl">Website URL</label>
-                <input type="text" id="editTabUrl" placeholder="https://..." autocomplete="off" onkeypress="if(event.key==='Enter') saveEditedTab()">
-
-                <label for="editTabTitle">Page Title</label>
-                <input type="text" id="editTabTitle" placeholder="Page title" autocomplete="off" onkeypress="if(event.key==='Enter') saveEditedTab()">
-            </div>
-            <div class="tab-modal-footer">
-                <button class="tab-btn-secondary" onclick="closeEditPageModal()">Cancel</button>
-                <button class="tab-btn-primary" onclick="saveEditedTab()">Save Changes</button>
+                <button class="tab-btn-primary" onclick="saveNewTab()">Open</button>
             </div>
         </div>
     </div>

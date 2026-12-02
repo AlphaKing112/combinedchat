@@ -1243,25 +1243,6 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     line-height: 1;
 }
 
-.quick-preset-chip {
-    background: #1e202e;
-    border: 1px solid #363b52;
-    color: #c9d0e2;
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 0.8em;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.quick-preset-chip:hover {
-    background: #2b2f44;
-    color: #ffffff;
-    border-color: #58a6ff;
-    transform: translateY(-1px);
-}
-
 @media (max-width: 650px) {
     .add-tab-label {
         display: none;
@@ -1532,11 +1513,48 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     opacity: 0.9;
 }
 
+.custom-nav-btns,
 .custom-web-actions-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-shrink: 0;
+}
+
+.custom-icon-btn {
+    padding: 5px 9px !important;
+    min-width: 30px;
+    justify-content: center;
+}
+
+.custom-web-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.frame-loading-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #58a6ff, #9146FF, #53fc18);
+    background-size: 200% 100%;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.frame-loading-bar.active {
+    opacity: 1;
+    animation: frameProgressSlide 1.1s linear infinite;
+}
+
+@keyframes frameProgressSlide {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
 }
 
 .custom-web-btn {
@@ -1590,50 +1608,27 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     .btn-text-full {
         display: none;
     }
-    .btn-text-short {
-        display: inline;
-    }
 
     .custom-web-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 6px 10px;
-        gap: 6px;
-        height: auto;
-        overflow-x: visible;
-        overflow-y: visible;
-        white-space: normal;
-    }
-    
-    .custom-url-bar {
-        width: 100% !important;
-        flex: 1 1 100% !important;
-        min-width: 0 !important;
-        padding: 4px 8px 4px 10px;
-        box-sizing: border-box;
+        flex-wrap: nowrap;
+        padding: 6px 8px;
+        gap: 5px;
+        overflow-x: hidden;
     }
 
-    .custom-url-title,
-    .custom-url-separator {
-        display: none !important; /* Save precious mobile space, tab header already shows title */
+    .custom-url-bar {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        padding: 3px 6px 3px 8px;
     }
 
     .custom-url-input {
-        font-size: 14px !important; /* Clear readable size on mobile */
-    }
-
-    .custom-web-actions-row {
-        width: 100%;
-        display: flex;
-        flex-wrap: wrap; /* ALL BUTTONS WRAP TO NEXT LINE SO NONE ARE CUT OFF */
-        align-items: center;
-        gap: 5px;
+        font-size: 14px !important;
     }
 
     .custom-web-btn {
         padding: 5px 8px;
-        font-size: 0.78em;
-        flex: 0 0 auto;
+        font-size: 0.82em;
     }
 }
 

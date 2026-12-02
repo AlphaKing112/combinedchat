@@ -161,7 +161,7 @@ function initChatContainerHandlers() {
         $('#bannedUsersModal, #bannedUsersBackdrop').hide();
         $('#channelActionsModal, #channelActionsBackdrop').hide();
         $('#pollModal, #pollModalBackdrop').hide();
-        $('#addPageModalOverlay, #editPageModalOverlay').hide();
+        $('#addPageModalOverlay').hide();
     });
 }
 window.initChatContainerHandlers = initChatContainerHandlers;

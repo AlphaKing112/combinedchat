@@ -1,10 +1,11 @@
 /* ==========================================================================
-   Tab Navigation, Custom Split-View Web Pages & Unified Dock Resizing
+   Tab Navigation, Smart Split-View Browser & Unified Dock Resizing
    ========================================================================== */
 
 let customTabs = [];
 let activeTabId = 'main';
 const externalTabWindows = {};
+const tabHistoryStacks = {}; // tabId -> { urls: string[], index: number }
 
 function loadSavedCustomTabs() {
     try {
@@ -27,20 +28,29 @@ function saveCustomTabsToStorage() {
 }
 
 function getTabPlatform(url) {
-    if (!url) return { icon: '🌐', name: 'Web', color: '#58a6ff' };
+    if (!url) return { icon: '🌐', name: 'Web' };
     const u = url.toLowerCase();
-    if (u.includes('youtube.com') || u.includes('youtu.be')) return { icon: '🔴', name: 'YouTube', color: '#ff0000' };
-    if (u.includes('twitch.tv')) return { icon: '💜', name: 'Twitch', color: '#9146FF' };
-    if (u.includes('kick.com')) return { icon: '💚', name: 'Kick', color: '#53fc18' };
-    if (u.includes('streamelements.com')) return { icon: '⚡', name: 'StreamElements', color: '#ff5c5c' };
-    if (u.includes('spotify.com')) return { icon: '🟢', name: 'Spotify', color: '#1db954' };
-    if (u.includes('discord.com')) return { icon: '💬', name: 'Discord', color: '#5865F2' };
-    if (u.includes('tiktok.com')) return { icon: '🎵', name: 'TikTok', color: '#fe2c55' };
-    return { icon: '🌐', name: 'Web', color: '#58a6ff' };
+    if (u.includes('youtube.com') || u.includes('youtu.be')) return { icon: '🔴', name: 'YouTube' };
+    if (u.includes('twitch.tv')) return { icon: '💜', name: 'Twitch' };
+    if (u.includes('kick.com')) return { icon: '💚', name: 'Kick' };
+    if (u.includes('streamelements.com')) return { icon: '⚡', name: 'StreamElements' };
+    if (u.includes('spotify.com')) return { icon: '🟢', name: 'Spotify' };
+    if (u.includes('discord.com')) return { icon: '💬', name: 'Discord' };
+    if (u.includes('tiktok.com')) return { icon: '🎵', name: 'TikTok' };
+    if (u.includes('reddit.com')) return { icon: '🟠', name: 'Reddit' };
+    if (u.includes('github.com')) return { icon: '🐙', name: 'GitHub' };
+    if (u.includes('x.com') || u.includes('twitter.com')) return { icon: '✖️', name: 'X' };
+    return { icon: '🌐', name: 'Web' };
 }
 
-function buildProxyToggleHtml(useProxy) {
-    return `<span>🛡️</span><span class="btn-text-full"> ${useProxy ? 'Proxy: ON' : 'Proxy: OFF'}</span><span class="btn-text-short"> ${useProxy ? 'Proxy' : 'Direct'}</span>`;
+function deriveTabTitle(url) {
+    const platform = getTabPlatform(url);
+    if (platform.name !== 'Web') return platform.name;
+    try {
+        return new URL(url).hostname.replace(/^www\./i, '');
+    } catch (e) {
+        return 'Website';
+    }
 }
 
 function isStreamElementsTabUrl(url) {
@@ -52,29 +62,14 @@ function isStreamElementsTabUrl(url) {
     }
 }
 
-function syncStreamElementsButtonVisibility(tab) {
-    const btn = $(`#tab_view_${tab.id} .se-token-btn`);
-    if (btn.length) {
-        btn.toggle(isStreamElementsTabUrl(tab.url));
-    }
-}
-
 window.openAddPageModal = function () {
-    $('#newTabTitle, #newTabUrl').val('');
+    $('#newTabUrl').val('');
     $('#addPageModalOverlay').css('display', 'flex');
-    setTimeout(() => $('#newTabUrl').focus(), 100);
+    setTimeout(() => $('#newTabUrl').focus(), 80);
 };
 
 window.closeAddPageModal = function () {
     $('#addPageModalOverlay').hide();
-};
-
-window.openEditPageModal = function () {
-    $('#editPageModalOverlay').css('display', 'flex');
-};
-
-window.closeEditPageModal = function () {
-    $('#editPageModalOverlay').hide();
 };
 
 function isNativeEmbedUrl(url) {
@@ -100,7 +95,7 @@ function formatTabUrl(inputUrl) {
     if (!url) return '';
     if (!/^https?:\/\//i.test(url)) {
         url = (!url.includes('.') || url.includes(' '))
-            ? 'https://www.google.com/search?q=' + encodeURIComponent(url)
+            ? 'https://duckduckgo.com/?q=' + encodeURIComponent(url)
             : 'https://' + url;
     }
 
@@ -127,9 +122,6 @@ function formatTabUrl(inputUrl) {
             if (videoId) url = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&enablejsapi=1`;
             else if (listId) url = `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(listId)}`;
             else if (searchQuery) url = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(searchQuery)}`;
-            else if (parsed.pathname === '/' || parsed.pathname === '') {
-                url = 'https://www.youtube.com/embed?listType=user_uploads&list=YouTube';
-            }
         }
 
         // Twitch
@@ -141,7 +133,7 @@ function formatTabUrl(inputUrl) {
             } else if (pathParts.includes('clip')) {
                 const clipId = pathParts[pathParts.indexOf('clip') + 1];
                 if (clipId) url = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}&parent=${encodeURIComponent(parentHost)}&muted=false`;
-            } else if (pathParts.length === 1 && !['directory', 'settings', 'p', 'search'].includes(pathParts[0].toLowerCase())) {
+            } else if (pathParts.length === 1 && !['directory', 'settings', 'p', 'search', 'login'].includes(pathParts[0].toLowerCase())) {
                 url = `https://player.twitch.tv/?channel=${encodeURIComponent(pathParts[0])}&parent=${encodeURIComponent(parentHost)}&muted=false`;
             } else if ((pathParts.length === 2 && pathParts[1] === 'chat') || (pathParts.length === 3 && pathParts[0] === 'popout' && pathParts[2] === 'chat')) {
                 const ch = pathParts.length === 2 ? pathParts[0] : pathParts[1];
@@ -161,7 +153,7 @@ function formatTabUrl(inputUrl) {
             }
         }
 
-        // TikTok
+        // TikTok video embeds
         if (host === 'tiktok.com') {
             const videoIndex = pathParts.indexOf('video');
             if (videoIndex !== -1 && pathParts[videoIndex + 1]) {
@@ -169,22 +161,25 @@ function formatTabUrl(inputUrl) {
             }
         }
 
-        // Spotify
+        // Spotify embeds
         if ((host === 'spotify.com' || host === 'open.spotify.com') && !parsed.pathname.startsWith('/embed/') && pathParts.length >= 2) {
-            url = `https://open.spotify.com/embed/${encodeURIComponent(pathParts[0])}/${encodeURIComponent(pathParts[1])}`;
+            const type = pathParts[0].toLowerCase();
+            if (['track', 'playlist', 'album', 'episode', 'show', 'artist'].includes(type)) {
+                url = `https://open.spotify.com/embed/${encodeURIComponent(type)}/${encodeURIComponent(pathParts[1])}`;
+            }
         }
 
-        // SoundCloud
-        if (host === 'soundcloud.com' && !url.includes('w.soundcloud.com/player')) {
+        // SoundCloud embeds
+        if (host === 'soundcloud.com' && !url.includes('w.soundcloud.com/player') && pathParts.length >= 2) {
             url = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff5500&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true`;
         }
 
-        // Vimeo
+        // Vimeo embeds
         if (host === 'vimeo.com' && pathParts.length === 1 && /^\d+$/.test(pathParts[0])) {
             url = `https://player.vimeo.com/video/${pathParts[0]}`;
         }
 
-        // X / Twitter
+        // X / Twitter tweet embeds
         if ((host === 'twitter.com' || host === 'x.com') && pathParts.includes('status')) {
             const tweetId = pathParts[pathParts.indexOf('status') + 1];
             if (tweetId) url = `https://platform.twitter.com/embed/Tweet.html?id=${encodeURIComponent(tweetId)}&theme=dark`;
@@ -205,49 +200,109 @@ function getEmbedSource(tab) {
     return shouldProxy ? '/api/unframe-proxy?url=' + encodeURIComponent(tab.url) : tab.url;
 }
 
-window.saveNewTab = function () {
-    const rawTitle = ($('#newTabTitle').val() || '').trim();
-    const rawUrl = ($('#newTabUrl').val() || '').trim();
+function setTabLoading(tabId, isLoading) {
+    const bar = document.getElementById(`frame_loading_${tabId}`);
+    if (bar) bar.classList.toggle('active', !!isLoading);
+}
 
+function pushTabHistory(tabId, url) {
+    if (!url) return;
+    if (!tabHistoryStacks[tabId]) {
+        tabHistoryStacks[tabId] = { urls: [url], index: 0 };
+    } else {
+        const stack = tabHistoryStacks[tabId];
+        if (stack.urls[stack.index] !== url) {
+            stack.urls = stack.urls.slice(0, stack.index + 1);
+            stack.urls.push(url);
+            if (stack.urls.length > 50) stack.urls.shift();
+            stack.index = stack.urls.length - 1;
+        }
+    }
+    updateBackButtonState(tabId);
+}
+
+function updateBackButtonState(tabId) {
+    const stack = tabHistoryStacks[tabId];
+    const canGoBack = !!(stack && stack.index > 0);
+    const btn = document.getElementById(`tab_back_${tabId}`);
+    if (btn) btn.disabled = !canGoBack;
+}
+
+function updateTabChrome(tab, liveTitle) {
+    const platform = getTabPlatform(tab.url);
+    if (liveTitle && liveTitle.trim()) {
+        tab.title = liveTitle.trim().slice(0, 48);
+    }
+    $(`#tab_header_${tab.id} .tab-title-text`).text(tab.title);
+    $(`#tab_header_${tab.id} .tab-icon`).text(platform.icon);
+    $(`#tab_header_${tab.id}`).attr('title', `${tab.title}\n${tab.url}`);
+    $(`#tab_view_${tab.id} .custom-tab-platform-icon`).text(platform.icon);
+    const urlInput = document.getElementById(`tab_url_input_${tab.id}`);
+    if (urlInput && document.activeElement !== urlInput) {
+        urlInput.value = tab.url;
+    }
+}
+
+/**
+ * Automatically selects native direct iframe if allowed (preserving real browser login/cookies),
+ * or routes through the Session-Aware Unframe Proxy if framing is blocked.
+ */
+async function resolveAndLoadTab(tab, recordHistory = true) {
+    const iframe = document.getElementById(`frame_${tab.id}`);
+    if (!iframe) return;
+
+    setTabLoading(tab.id, true);
+    if (recordHistory) pushTabHistory(tab.id, tab.url);
+
+    // Instant load for known native embed players & StreamElements SPA routes
+    if (isNativeEmbedUrl(tab.url)) {
+        tab.useProxy = false;
+        saveCustomTabsToStorage();
+        iframe.src = getEmbedSource(tab);
+        return;
+    }
+    if (isStreamElementsTabUrl(tab.url)) {
+        tab.useProxy = true;
+        saveCustomTabsToStorage();
+        iframe.src = getEmbedSource(tab);
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/resolve-embed?url=' + encodeURIComponent(tab.url));
+        const info = await res.json();
+        tab.useProxy = !info.directAllowed;
+        if (info.finalUrl && /^https?:\/\//i.test(info.finalUrl)) {
+            tab.url = info.finalUrl;
+            updateTabChrome(tab);
+        }
+    } catch (e) {
+        tab.useProxy = true;
+    }
+
+    saveCustomTabsToStorage();
+    iframe.src = getEmbedSource(tab);
+}
+
+window.saveNewTab = function () {
+    const rawUrl = ($('#newTabUrl').val() || '').trim();
     if (!rawUrl) {
-        showNotification('Please paste a website URL.', 'warning');
+        showNotification('Please enter a website URL.', 'warning');
         $('#newTabUrl').focus();
         return;
     }
 
     const url = formatTabUrl(rawUrl);
-    const platform = getTabPlatform(url);
-    let defaultTitle = platform.name;
-    try {
-        defaultTitle = platform.name !== 'Web' ? platform.name : new URL(url).hostname.replace('www.', '');
-    } catch (e) {}
-
-    const title = rawTitle || defaultTitle;
+    const title = deriveTabTitle(url);
     const tabId = 'custom_tab_' + Date.now();
-    const useProxy = !isNativeEmbedUrl(url);
+    const newTab = { id: tabId, title, url, rawUrl, useProxy: !isNativeEmbedUrl(url) };
 
-    customTabs.push({ id: tabId, title, url, rawUrl, useProxy });
+    customTabs.push(newTab);
     saveCustomTabsToStorage();
     renderTabs();
     window.closeAddPageModal();
     window.switchToTab(tabId);
-    showNotification(`Opened "${title}" (Top: Web | Bottom: Chat) 🌐`, 'success');
-};
-
-window.setQuickPreset = function (type) {
-    const presets = {
-        youtube: ['https://www.youtube.com/watch?v=', 'YouTube'],
-        kick: ['https://kick.com/', 'Kick Stream'],
-        twitch: ['https://twitch.tv/', 'Twitch Stream'],
-        tiktok: ['https://www.tiktok.com/', 'TikTok'],
-        streamelements: ['https://streamelements.com/dashboard/activity-feed', 'StreamElements'],
-        spotify: ['https://open.spotify.com/', 'Spotify'],
-        wiki: ['https://en.wikipedia.org/wiki/Live_streaming', 'Wikipedia']
-    };
-    const match = presets[type];
-    if (!match) return;
-    $('#newTabUrl').val(match[0]).focus();
-    $('#newTabTitle').val(match[1]);
+    resolveAndLoadTab(newTab, true);
 };
 
 window.navigateTabUrl = function (tabId) {
@@ -262,90 +317,48 @@ window.navigateTabUrl = function (tabId) {
     const formatted = formatTabUrl(rawUrl);
     tab.rawUrl = rawUrl;
     tab.url = formatted;
-    tab.useProxy = !isNativeEmbedUrl(formatted);
-
-    const platform = getTabPlatform(formatted);
-    try {
-        tab.title = platform.name !== 'Web' ? platform.name : new URL(formatted).hostname.replace('www.', '');
-    } catch (e) {}
-
-    saveCustomTabsToStorage();
-
-    $(`#tab_header_${tabId} .tab-title-text`).text(tab.title);
-    $(`#tab_header_${tabId} .tab-icon`).text(platform.icon);
-    $(`#tab_view_${tabId} .custom-tab-platform-icon`).text(platform.icon);
-    $(`#tab_view_${tabId} .custom-url-title`).text(tab.title);
-    $(`#tab_view_${tabId} .proxy-toggle-btn`).html(buildProxyToggleHtml(tab.useProxy));
-    syncStreamElementsButtonVisibility(tab);
-
-    const iframe = document.getElementById(`frame_${tabId}`);
-    if (iframe) iframe.src = getEmbedSource(tab);
-    showNotification(`Loaded "${tab.title}" 🌐`, 'info');
+    tab.title = deriveTabTitle(formatted);
+    updateTabChrome(tab);
+    resolveAndLoadTab(tab, true);
 };
 
-window.handleTabFrameError = function (tabId) {
+window.goBackTab = function (tabId) {
+    const stack = tabHistoryStacks[tabId];
     const tab = customTabs.find(t => t.id === tabId);
-    if (!tab || tab.useProxy) return;
+    if (!stack || !tab || stack.index <= 0) return;
 
-    tab.useProxy = true;
-    saveCustomTabsToStorage();
-    $(`#tab_view_${tabId} .proxy-toggle-btn`).html(buildProxyToggleHtml(true));
-    const iframe = document.getElementById(`frame_${tabId}`);
-    if (iframe) iframe.src = getEmbedSource(tab);
-    showNotification('Switched to Unframe Proxy to bypass restrictions 🛡️', 'info');
-};
-
-window.editCustomTab = function (tabId) {
-    const tab = customTabs.find(t => t.id === tabId);
-    if (!tab) return;
-    $('#editTabId').val(tab.id);
-    $('#editTabTitle').val(tab.title);
-    $('#editTabUrl').val(tab.rawUrl || tab.url);
-    window.openEditPageModal();
-};
-
-window.saveEditedTab = function () {
-    const tabId = $('#editTabId').val();
-    const tab = customTabs.find(t => t.id === tabId);
-    if (!tab) {
-        window.closeEditPageModal();
-        return;
-    }
-
-    const newTitle = ($('#editTabTitle').val() || '').trim() || 'Website';
-    const newRawUrl = ($('#editTabUrl').val() || '').trim();
-    if (!newRawUrl) {
-        showNotification('URL cannot be empty.', 'warning');
-        return;
-    }
-
-    tab.title = newTitle;
-    tab.rawUrl = newRawUrl;
-    tab.url = formatTabUrl(newRawUrl);
-    tab.useProxy = !isNativeEmbedUrl(tab.url);
-
-    saveCustomTabsToStorage();
-    window.closeEditPageModal();
-
-    $(`#tab_header_${tabId} .tab-title-text`).text(tab.title);
-    $(`#tab_view_${tabId} .custom-url-title`).text(tab.title);
-    $(`#tab_view_${tabId} .custom-url-input`).val(tab.rawUrl || tab.url);
-    $(`#tab_view_${tabId} .proxy-toggle-btn`).html(buildProxyToggleHtml(tab.useProxy));
-    syncStreamElementsButtonVisibility(tab);
-
-    const iframe = document.getElementById(`frame_${tabId}`);
-    if (iframe) iframe.src = getEmbedSource(tab);
-    else renderTabs();
-    showNotification('Tab updated! ✏️', 'success');
+    stack.index -= 1;
+    tab.url = stack.urls[stack.index];
+    tab.rawUrl = tab.url;
+    tab.title = deriveTabTitle(tab.url);
+    updateBackButtonState(tabId);
+    updateTabChrome(tab);
+    resolveAndLoadTab(tab, false);
 };
 
 window.reloadTabFrame = function (tabId) {
     const tab = customTabs.find(t => t.id === tabId);
     const iframe = document.getElementById(`frame_${tabId}`);
     if (iframe && tab) {
+        setTabLoading(tabId, true);
         iframe.src = 'about:blank';
-        setTimeout(() => { iframe.src = getEmbedSource(tab); }, 100);
-        showNotification('Reloaded webpage 🔄', 'info');
+        setTimeout(() => { iframe.src = getEmbedSource(tab); }, 60);
+    }
+};
+
+window.handleTabFrameLoad = function (tabId) {
+    setTabLoading(tabId, false);
+};
+
+window.handleTabFrameError = function (tabId) {
+    const tab = customTabs.find(t => t.id === tabId);
+    if (!tab) return;
+    setTabLoading(tabId, false);
+    if (!tab.useProxy) {
+        tab.useProxy = true;
+        saveCustomTabsToStorage();
+        const iframe = document.getElementById(`frame_${tabId}`);
+        if (iframe) iframe.src = getEmbedSource(tab);
     }
 };
 
@@ -362,6 +375,7 @@ window.removeTab = function (tabId, event) {
     }
 
     customTabs = customTabs.filter(t => t.id !== tabId);
+    delete tabHistoryStacks[tabId];
     saveCustomTabsToStorage();
     try { localStorage.removeItem(`dockHeight_${tabId}`); } catch (e) {}
 
@@ -369,7 +383,6 @@ window.removeTab = function (tabId, event) {
     tabView.remove();
 
     if (activeTabId === tabId) window.switchToTab('main');
-    showNotification('Tab closed ✕', 'info');
 };
 
 function getAllTabIds() {
@@ -425,6 +438,13 @@ window.switchToTab = function (tabId) {
         if (dockContent.length && mainChat.length && !$.contains(dockContent[0], mainChat[0])) {
             dockContent.append(mainChat);
         }
+
+        // Lazy-load saved tabs on first visit
+        const iframe = document.getElementById(`frame_${tabId}`);
+        const tab = customTabs.find(t => t.id === tabId);
+        if (iframe && tab && (!iframe.getAttribute('src') || iframe.getAttribute('src') === 'about:blank')) {
+            resolveAndLoadTab(tab, true);
+        }
     }
 };
 
@@ -459,64 +479,6 @@ window.openTabExternal = function (tabId, url) {
     if (win) externalTabWindows[tabId] = win;
 };
 
-window.openTabLogin = function (tabId, url) {
-    let targetUrl = (url || '').trim();
-    if (!targetUrl) {
-        const tab = customTabs.find(t => t.id === tabId);
-        if (tab) targetUrl = tab.url || tab.rawUrl || '';
-    }
-    if (!targetUrl) return;
-    if (!/^https?:\/\//i.test(targetUrl)) targetUrl = 'https://' + targetUrl;
-
-    if (isStreamElementsTabUrl(targetUrl) && !targetUrl.includes('/login')) {
-        targetUrl = 'https://streamelements.com/login?return=%2Fdashboard';
-    }
-
-    const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
-    if (win) {
-        showNotification('Opened login tab! Sign in with your browser, then click 🔄 Reload to sync.', 'info');
-    }
-};
-
-window.promptStreamElementsToken = async function (tabId) {
-    const current = localStorage.getItem('se_jwt_token') || '';
-    const token = prompt(
-        "⚡ Connect StreamElements Dashboard:\n\n" +
-        "1. In your StreamElements window, click your avatar (top-right) -> 'Account Settings'.\n" +
-        "2. Click 'Channels' -> click 'Show Secrets'.\n" +
-        "3. Copy your 'JWT Token' and paste it here:\n",
-        current
-    );
-    if (token !== null && token.trim()) {
-        const clean = token.trim();
-        try { localStorage.setItem('se_jwt_token', clean); } catch (e) {}
-        try {
-            await fetch('/api/streamelements-token', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: clean })
-            });
-            showNotification('StreamElements Token connected! Syncing dashboard...', 'success');
-            window.reloadTabFrame(tabId);
-        } catch (e) {
-            showNotification('Failed to save token: ' + e.message, 'error');
-        }
-    }
-};
-
-window.toggleProxyTab = function (tabId) {
-    const tab = customTabs.find(t => t.id === tabId);
-    if (!tab) return;
-
-    tab.useProxy = !tab.useProxy;
-    saveCustomTabsToStorage();
-
-    const iframe = document.getElementById(`frame_${tabId}`);
-    if (iframe) iframe.src = getEmbedSource(tab);
-    $(`#tab_view_${tabId} .proxy-toggle-btn`).html(buildProxyToggleHtml(tab.useProxy));
-    showNotification(tab.useProxy ? 'Unframe Proxy Enabled 🛡️' : 'Direct Embed Mode 🌐', 'info');
-};
-
 function renderTabs() {
     const tabsListContainer = $('#customTabsList');
     const customViewsContainer = $('#customViewsContainer');
@@ -541,46 +503,42 @@ function renderTabs() {
         tabsListContainer.append(tabHeader);
 
         if (!$(`#tab_view_${tab.id}`).length) {
-            const embedSrc = getEmbedSource(tab);
-            const showSeBtn = isStreamElementsTabUrl(tab.url);
-
             const tabView = $(`
                 <div class="custom-tab-container ${isActive ? 'active' : ''}" id="tab_view_${safeId}" style="display: flex; flex-direction: column; height: 100%;">
                     <div class="custom-web-toolbar">
+                        <div class="custom-nav-btns">
+                            <button class="custom-web-btn custom-icon-btn" id="tab_back_${safeId}" onclick="goBackTab('${safeId}')" title="Back" disabled>←</button>
+                            <button class="custom-web-btn custom-icon-btn" onclick="reloadTabFrame('${safeId}')" title="Reload">🔄</button>
+                        </div>
                         <div class="custom-url-bar">
-                            <span class="custom-tab-platform-icon" style="font-size: 1.1em; flex-shrink: 0;">${platform.icon}</span>
-                            <span class="custom-url-title" title="${safeTitle}">${safeTitle}</span>
-                            <span class="custom-url-separator">|</span>
+                            <span class="custom-tab-platform-icon" style="font-size: 1.05em; flex-shrink: 0;">${platform.icon}</span>
                             <input
                                 type="text"
                                 class="custom-url-input"
                                 id="tab_url_input_${safeId}"
-                                value="${escapeHtml(tab.rawUrl || tab.url)}"
-                                placeholder="Enter any URL (e.g. kick.com, youtube.com)..."
+                                value="${escapeHtml(tab.url || tab.rawUrl)}"
+                                placeholder="Enter any URL or search..."
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();navigateTabUrl('${safeId}');}"
-                                title="Type or paste any URL and hit Enter"
+                                onfocus="this.select()"
+                                title="Enter any website URL and press Enter"
                             >
-                            <button class="custom-url-go-btn" onclick="navigateTabUrl('${safeId}')" title="Navigate to URL">↵ Go</button>
+                            <button class="custom-url-go-btn" onclick="navigateTabUrl('${safeId}')" title="Go">↵</button>
                         </div>
                         <div class="custom-web-actions-row">
-                            <button class="custom-web-btn" onclick="reloadTabFrame('${safeId}')" title="Reload Webpage"><span>🔄</span><span class="btn-text-full"> Reload</span></button>
-                            <button class="custom-web-btn se-token-btn" onclick="promptStreamElementsToken('${safeId}')" style="${showSeBtn ? '' : 'display:none;'}background: linear-gradient(135deg, rgba(88,166,255,0.25), rgba(145,70,255,0.3)); border-color: rgba(88,166,255,0.6); font-weight: bold; color: #79c0ff;" title="Connect StreamElements JWT Token to load live private dashboard & overlays"><span>🔑</span><span class="btn-text-full"> Connect SE Token</span><span class="btn-text-short"> Token</span></button>
-                            <button class="custom-web-btn" onclick="openTabLogin('${safeId}')" title="Login Companion"><span>🔑</span><span class="btn-text-full"> Login</span><span class="btn-text-short"> Login</span></button>
-                            <button class="custom-web-btn proxy-toggle-btn" onclick="toggleProxyTab('${safeId}')" title="Toggle Unframe Proxy">${buildProxyToggleHtml(tab.useProxy)}</button>
-                            <button class="custom-web-btn" onclick="openTabExternal('${safeId}')" title="Open in Popout / Companion Window"><span>↗</span><span class="btn-text-full"> Popout</span><span class="btn-text-short"> Popout</span></button>
-                            <button class="custom-web-btn" onclick="editCustomTab('${safeId}')" title="Edit Tab Title or URL"><span>✏️</span><span class="btn-text-full"> Edit</span><span class="btn-text-short"> Edit</span></button>
-                            <button class="custom-web-btn" onclick="removeTab('${safeId}', event)" title="Close Tab" style="color: #ff5555;"><span>✕</span></button>
+                            <button class="custom-web-btn" onclick="openTabExternal('${safeId}')" title="Open in Companion Window"><span>↗</span><span class="btn-text-full"> Popout</span></button>
+                            <button class="custom-web-btn custom-icon-btn" onclick="removeTab('${safeId}', event)" title="Close Tab" style="color: #ff5555;">✕</button>
                         </div>
                     </div>
 
                     <div class="custom-web-frame-wrapper" id="frame_wrapper_${safeId}">
+                        <div class="frame-loading-bar" id="frame_loading_${safeId}"></div>
                         <iframe
                             id="frame_${safeId}"
                             class="custom-web-frame"
-                            src="${escapeHtml(embedSrc)}"
+                            src="about:blank"
                             allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write; camera; microphone;"
                             allowfullscreen
-                            loading="lazy"
+                            onload="handleTabFrameLoad('${safeId}')"
                             onerror="handleTabFrameError('${safeId}')">
                         </iframe>
                     </div>
@@ -595,7 +553,7 @@ function renderTabs() {
             `);
             customViewsContainer.append(tabView);
 
-            // Restore saved custom tab dock height if present
+            // Restore saved custom tab dock height
             try {
                 const savedHeight = parseFloat(localStorage.getItem(`dockHeight_${tab.id}`));
                 if (!Number.isNaN(savedHeight) && savedHeight >= 80) {
@@ -615,7 +573,36 @@ function renderTabs() {
     }
 }
 
-// Unified dock resize handler (writes localStorage once on drag end instead of every pixel)
+// Listen for live navigation & OAuth popup messages from proxied split-view iframes
+function setupProxyMessageBridge() {
+    window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (!data || typeof data !== 'object') return;
+
+        if (data.type === 'cc-proxy-nav' && data.url) {
+            const matchedTab = customTabs.find((t) => {
+                const frame = document.getElementById(`frame_${t.id}`);
+                return frame && frame.contentWindow === event.source;
+            });
+            if (!matchedTab) return;
+
+            matchedTab.url = data.url;
+            matchedTab.rawUrl = data.url;
+            pushTabHistory(matchedTab.id, data.url);
+            updateTabChrome(matchedTab, data.title || deriveTabTitle(data.url));
+            saveCustomTabsToStorage();
+            setTabLoading(matchedTab.id, false);
+        } else if (data.type === 'cc-proxy-popup' && data.url && /^https?:\/\//i.test(data.url)) {
+            const width = 520;
+            const height = 700;
+            const left = Math.max(0, (screen.width - width) / 2);
+            const top = Math.max(0, (screen.height - height) / 2);
+            window.open(data.url, '_blank', `width=${width},height=${height},top=${top},left=${left},noopener,noreferrer`);
+        }
+    });
+}
+
+// Unified dock resize handler (writes localStorage once on drag end)
 function startVerticalDockResize(e, dock, storageKey) {
     if (!dock) return;
 
@@ -701,7 +688,7 @@ function setupMobileTabSwiping() {
 }
 
 function initTabsSystem() {
-    // Sync stored StreamElements JWT to server on startup
+    // Auto-sync saved StreamElements JWT if present
     try {
         const storedSeToken = localStorage.getItem('se_jwt_token');
         if (storedSeToken && !isObsOverlayPage()) {
@@ -717,6 +704,7 @@ function initTabsSystem() {
 
     loadSavedCustomTabs();
     renderTabs();
+    setupProxyMessageBridge();
 
     try {
         const savedMainHeight = parseFloat(localStorage.getItem('mainDashboardDockHeight'));
