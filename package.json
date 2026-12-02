@@ -7,20 +7,18 @@
     "dev": "node server.js"
   },
   "dependencies": {
-    "@retconned/kick-js": "^0.5.3",
     "axios": "^1.6.0",
     "cheerio": "^1.2.0",
+    "compression": "^1.8.0",
     "dotenv": "^16.0.0",
-    "express": "^4.17.2",
-    "express-http-proxy": "^2.1.2",
+    "express": "^4.21.2",
     "got-scraping": "^4.2.1",
-    "socket.io": "^4.4.1",
+    "socket.io": "^4.8.1",
     "tiktok-live-connector": "^2.4.0",
     "tmi.js": "^1.8.5",
-    "vercel": "^44.6.3",
-    "ws": "^8.14.0"
+    "ws": "^8.18.0"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=18.0.0"
   }
 }

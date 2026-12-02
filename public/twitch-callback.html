@@ -40,6 +40,11 @@
         const params = new URLSearchParams(hash);
         const accessToken = params.get('access_token');
 
+        // Scrub access token from browser address bar & history
+        try {
+            window.history.replaceState(null, '', window.location.pathname);
+        } catch (e) {}
+
         if (accessToken) {
             try {
                 localStorage.setItem('saved_twitch_token', accessToken);

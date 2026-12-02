@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OBS Overlay</title>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=39">
 
     <style>
         body {
@@ -29,7 +29,7 @@
             border-radius: 0 !important;
             box-shadow: none !important;
             background: transparent !important;
-            overflow-y: hidden !important; /* Let the chat auto-scroll handle it */
+            overflow-y: hidden !important;
             box-sizing: border-box;
         }
 
@@ -38,152 +38,23 @@
         }
     </style>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
     <script>
         window.settings = Object.fromEntries(new URLSearchParams(location.search));
-
-        function applyDynamicOverlaySettings(settings) {
-            if (!settings) return;
-            window.settings = { ...window.settings, ...settings };
-            
-            // Remove old dynamic styles if they exist
-            $('#dynamic-overlay-styles').remove();
-            
-            let styleCss = '';
-            
-            if (window.settings.fontColor) {
-                styleCss += `body { color: ${window.settings.fontColor} !important; }\n`;
-            }
-
-            // Always hide profile pics in OBS and add text shadow for readability
-            styleCss += `
-                .miniprofilepicture { display: none !important; }
-                .platform-icon, .twitch-message .platform-icon, .kick-message .platform-icon, .tiktok-message .platform-icon {
-                    width: 18px !important;
-                    height: 18px !important;
-                    vertical-align: middle !important;
-                    margin-right: 5px !important;
-                    display: inline-block !important;
-                    filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.8)) !important;
-                }
-                .twitch-badge-icon, .kick-badge {
-                    height: 1.2em !important;
-                    width: auto !important;
-                    vertical-align: middle !important;
-                    margin-right: 3px !important;
-                    display: inline-block !important;
-                }
-                .tiktok-message, .kick-message, .twitch-message, .chatcontainer div, .eventcontainer div, .kick-gifted-sub, .kick-gifted-sub-item {
-                    text-shadow: 2px 2px 4px black, -2px -2px 4px black, 2px -2px 4px black, -2px 2px 4px black, 0px 0px 8px black !important;
-                }
-            `;
-
-            const hideBots = !(window.settings.hideBots === '0' || window.settings.hideBots === 'false' || window.settings.hideBots === false);
-            if (hideBots) {
-                styleCss += `
-                    [class*="kick-user-botrix"], [class*="twitch-username-botrix"],
-                    [class*="twitch-username-nightbot"], [class*="twitch-username-streamelements"],
-                    [class*="twitch-username-streamlabs"], [class*="twitch-username-moobot"],
-                    [class*="twitch-username-wizebot"], [class*="twitch-username-fossabot"],
-                    [class*="twitch-username-sery_bot"] {
-                        display: none !important;
-                    }
-                `;
-            }
-
-            if (window.settings.bgColor) {
-                let boxShadow = window.settings.bgColor === 'transparent' ? 'none' : '';
-                styleCss += `
-                    .tiktok-message, .kick-message, .twitch-message, .chatcontainer div, .eventcontainer div, .kick-gifted-sub, .kick-gifted-sub-item { 
-                        background: ${window.settings.bgColor} !important; 
-                        ${boxShadow ? `box-shadow: ${boxShadow} !important; border: none !important;` : ''}
-                    }
-                    /* Restore left border for gifted subs if transparent */
-                    .kick-gifted-sub, .kick-gifted-sub-item {
-                        border-left: 4px solid #a855f7 !important;
-                    }
-                `;
-                
-                if (window.settings.animation) {
-                    styleCss += `
-                        .tiktok-message, .kick-message, .twitch-message, .chatcontainer div, .eventcontainer div, .kick-gifted-sub, .kick-gifted-sub-item {
-                            animation: ${window.settings.animation} 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
-                        }
-                    `;
-                }
-            }
-            styleCss += `body { background-color: transparent !important; }\n`;
-
-            if (window.settings.fontSize) {
-                styleCss += `body { font-size: ${window.settings.fontSize} !important; }\n`;
-            }
-
-            if (window.settings.fontFamily) {
-                styleCss += `body { font-family: ${window.settings.fontFamily} !important; }\n`;
-                // Load Google Font if needed
-                const googleFonts = ['Roboto','Outfit','Poppins','Nunito','Montserrat','Oswald','Bebas Neue'];
-                const fontName = window.settings.fontFamily.replace(/['"]/g, '').split(',')[0].trim();
-                if (googleFonts.some(f => f.toLowerCase() === fontName.toLowerCase())) {
-                    if (!$(`link[href*="${encodeURIComponent(fontName)}"]`).length) {
-                        const link = document.createElement('link');
-                        link.rel = 'stylesheet';
-                        link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontName)}:wght@400;700&display=swap`;
-                        document.head.appendChild(link);
-                    }
-                }
-            }
-
-            if (window.settings.textShadow) {
-                styleCss += `body, body * { text-shadow: ${window.settings.textShadow} !important; }\n`;
-            } else {
-                styleCss += `body, body * { text-shadow: 2px 2px 4px black, -2px -2px 4px black, 2px -2px 4px black, -2px 2px 4px black, 0px 0px 8px black !important; }\n`;
-            }
-            
-            $('body').removeClass('hide-tiktok-likes hide-tiktok-follows hide-tiktok-joins');
-            if (window.settings.showLikes === '0') $('body').addClass('hide-tiktok-likes');
-            if (window.settings.showFollows === '0') $('body').addClass('hide-tiktok-follows');
-            if (window.settings.showJoins === '0') $('body').addClass('hide-tiktok-joins');
-            
-            if (window.settings.showChats === '0') {
-                styleCss += `.chat-msg, .kick-message, .twitch-message { display: none !important; }\n`;
-            }
-
-            const fw = window.settings.fontWeight || '700';
-            styleCss += `body, body * { font-weight: ${fw} !important; }\n`;
-
-            if (window.settings.fontWeight) {
-                styleCss += `body { font-weight: ${window.settings.fontWeight} !important; }\n`;
-            }
-
-            $('<style>').attr('id', 'dynamic-overlay-styles').text(styleCss).appendTo('head');
-        }
-
-        window.addEventListener('load', () => {
-            applyDynamicOverlaySettings(window.settings);
-            
-            // Wait a short moment to ensure window.connection is initialized by app.js
-            setTimeout(() => {
-                if (window.connection) {
-                    window.connection.on('overlaySettingsUpdated', (settings) => {
-                        applyDynamicOverlaySettings(settings);
-                    });
-                    
-                    window.connection.on('refreshOverlay', () => {
-                        window.location.reload();
-                    });
-                }
-            }, 500);
-        })
     </script>
 
-    <script src="connection.js"></script>
-    <script src="app.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <!-- Lightweight overlay-only script bundle (skips dashboard tabs, polls modal, and moderation) -->
+    <script src="connection.js?v=39"></script>
+    <script src="js/utils.js?v=39"></script>
+    <script src="js/chat.js?v=39"></script>
+    <script src="js/overlay.js?v=39"></script>
+    <script src="js/platforms.js?v=39"></script>
+    <script src="app.js?v=39"></script>
 </head>
 
 <body>
-
     <table class="splitstatetable" style="display: none;">
         <tr>
             <td>
@@ -195,8 +66,7 @@
         </tr>
     </table>
 
-    <div class="eventcontainer">
-    </div>
+    <div class="eventcontainer"></div>
 </body>
 
 </html>

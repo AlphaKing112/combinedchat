@@ -35,31 +35,36 @@
     </div>
 
     <script>
-        const params = new URLSearchParams(window.location.search);
-        const token = params.get('token');
-        const username = params.get('username');
+        // Read token from URL fragment (#) first (falls back to query string for backwards compatibility)
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const queryParams = new URLSearchParams(window.location.search);
+        const token = hashParams.get('token') || queryParams.get('token');
+        const username = hashParams.get('username') || queryParams.get('username');
+
+        // Immediately scrub token from URL bar / browser history
+        try {
+            window.history.replaceState(null, '', window.location.pathname);
+        } catch (e) {}
 
         if (token) {
             try {
                 localStorage.setItem('saved_kick_token', token);
                 if (username) localStorage.setItem('saved_kick_username', username);
-            } catch(e) {}
+            } catch (e) {}
 
             if (window.opener) {
                 try {
                     window.opener.localStorage.setItem('saved_kick_token', token);
                     if (username) window.opener.localStorage.setItem('saved_kick_username', username);
-                } catch(e) {}
+                } catch (e) {}
             }
         }
 
-        // Update parent window if opened via popup
-        if (window.opener && window.opener.checkKickAuthStatus) {
+        if (window.opener && typeof window.opener.checkKickAuthStatus === 'function') {
             window.opener.checkKickAuthStatus();
         }
-        // Close popup after 1.5s
         setTimeout(() => {
-            try { window.close(); } catch(e) {}
+            try { window.close(); } catch (e) {}
         }, 1500);
     </script>
 </body>

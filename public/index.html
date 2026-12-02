@@ -3,21 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Combined Chat Reader</title>
 
-    <meta name="description" content="A chat reader for TikTok LIVE utilizing TikTok-Live-Connector and Socket.IO to forward the data to the client. This demo project uses the unofficial TikTok API to retrieve chat comments, gifts and other events from TikTok LIVE.">
-    <meta name="keywords" content="TikTok,Live,Livestream,Chat,Reader,Scraper,Tracker,tiktok.com,broadcast,api,library,node,node.js,javascript">
+    <meta name="description" content="Unified live stream chat reader and customizable OBS overlay for TikTok, Kick, and Twitch.">
+    <meta name="keywords" content="TikTok,Kick,Twitch,Live,Livestream,Chat,Reader,OBS,Overlay">
 
-    <link rel="stylesheet" href="style.css?v=35">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto&family=Outfit&family=Poppins&family=Nunito&family=Montserrat&family=Oswald&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=39">
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"  crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/comfy.js@latest/dist/comfy.min.js"></script>
-    <script src="app.js?v=38"></script>
-    <script src="https://player.twitch.tv/js/embed/v1.js"></script>
+    <script src="connection.js?v=39"></script>
+    <script src="js/utils.js?v=39"></script>
+    <script src="js/chat.js?v=39"></script>
+    <script src="js/overlay.js?v=39"></script>
+    <script src="js/platforms.js?v=39"></script>
+    <script src="js/moderation.js?v=39"></script>
+    <script src="js/polls.js?v=39"></script>
+    <script src="js/tabs.js?v=39"></script>
+    <script src="app.js?v=39"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -37,442 +45,246 @@
     <div id="mainDashboardView">
         <div id="mainDashboardTop">
             <div class="head">
-            <h1>Combined Chat Reader</h1>
-        <div id="liveStatusContainer" style="display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px;">
-            <div id="tiktokLiveStatus" style="display:flex;align-items:center;gap:6px;">
-                <span class="live-dot" id="tiktokDot"></span>
-                <span style="font-size:1em;">TikTok</span>
-            </div>
-            <div id="kickLiveStatus" style="display:flex;align-items:center;gap:6px;">
-                <span class="live-dot" id="kickDot"></span>
-                <span style="font-size:1em;">Kick</span>
-            </div>
-            <div id="twitchLiveStatus" style="display:flex;align-items:center;gap:6px; position:relative;">
-                <span class="live-dot" id="twitchDot"></span>
-                <span style="font-size:1em;">Twitch</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="description">
-        
-    </div>
-
-    <!-- Overlay Customization Panel -->
-    <div id="overlayPanel" style="background: linear-gradient(135deg, #1a1c2e 0%, #16181f 100%); border: 1px solid #444; border-radius: 12px; padding: 18px 22px; margin: 18px auto; max-width: 700px; box-shadow: 0 4px 24px rgba(0,0,0,0.4);">
-        <div id="overlayPanelHeader" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="const body = document.getElementById('overlayPanelBody'); const icon = document.getElementById('expandIcon'); if(body.style.display === 'none') { body.style.display = 'block'; icon.style.transform = 'rotate(180deg)'; } else { body.style.display = 'none'; icon.style.transform = 'rotate(0deg)'; }">
-            <h3 style="margin: 0; color: #e3e5eb; font-size: 1em; display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.2em;">🎨</span> OBS Overlay Customization
-            </h3>
-            <span style="color: #aaa; font-size: 0.85em; display: flex; align-items: center; gap: 4px;">
-                click to expand <span id="expandIcon" style="display: inline-block; transition: transform 0.3s ease;">▼</span>
-            </span>
-        </div>
-
-        <div id="overlayPanelBody" style="display: none; margin-top: 14px; border-top: 1px solid #444; padding-top: 14px;">
-            <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">
-                <button onclick="previewOverlay()" style="background: #2a2d3e; color: #e3e5eb; border: 1px solid #444; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9em; font-weight: 500;" title="Open live overlay preview in a new tab">👁️ Preview</button>
-                <button onclick="copyOverlayUrl()" style="background: linear-gradient(90deg, #58a6ff, #9146FF); color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.95em; box-shadow: 0 2px 8px rgba(145,70,255,0.3);" title="Generate and copy OBS Browser Source URL to clipboard">📋 Copy Overlay URL</button>
-                <button onclick="refreshOverlay()" style="background: #d92d2d; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9em;" title="Force refresh the OBS overlay if it freezes">🔄 Refresh Overlay</button>
-            </div>
-            <div id="overlayUrlBox" onclick="copyOverlayUrl()" title="Click to copy" style="display: none; margin-bottom: 14px; background: #0d0f18; border-radius: 6px; padding: 10px 14px; font-size: 0.82em; color: #58a6ff; word-break: break-all; border: 1px solid #333; cursor: pointer;"></div>
-
-            <!-- Google Fonts preload for previews -->
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link href="https://fonts.googleapis.com/css2?family=Roboto&family=Outfit&family=Poppins&family=Nunito&family=Montserrat&family=Oswald&family=Bebas+Neue&display=swap" rel="stylesheet">
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                <!-- Column 1: Colors -->
-                <div>
-                    <div style="margin-bottom: 12px;">
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Background Color</label>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <input type="color" id="overlayBgColor" value="#18171c" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayBgColorHex').value = this.value; saveOverlaySettings();">
-                            <input type="text" id="overlayBgColorHex" value="#18171c" placeholder="#18171c" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="document.getElementById('overlayBgColor').value = this.value; saveOverlaySettings();">
-                        </div>
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px;">
-                            <input type="checkbox" id="overlayTransparent" style="width:14px;height:14px;cursor:pointer;" onchange="updateBgColorFromToggle(); saveOverlaySettings();">
-                            <span style="color: #aaa; font-size: 0.85em;">Transparent Background</span>
-                        </label>
+                <h1>Combined Chat Reader</h1>
+                <div id="liveStatusContainer" style="display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px;">
+                    <div id="tiktokLiveStatus" style="display:flex;align-items:center;gap:6px;">
+                        <span class="live-dot" id="tiktokDot"></span>
+                        <span style="font-size:1em;">TikTok</span>
                     </div>
-                    
-                    <div>
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Text Color</label>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <input type="color" id="overlayFontColor" value="#e3e5eb" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayFontColorHex').value = this.value; saveOverlaySettings();">
-                            <input type="text" id="overlayFontColorHex" value="#e3e5eb" placeholder="#e3e5eb" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="document.getElementById('overlayFontColor').value = this.value; saveOverlaySettings();">
-                        </div>
+                    <div id="kickLiveStatus" style="display:flex;align-items:center;gap:6px;">
+                        <span class="live-dot" id="kickDot"></span>
+                        <span style="font-size:1em;">Kick</span>
                     </div>
-                </div>
-
-                <!-- Column 2: Typography -->
-                <div>
-                    <div style="margin-bottom: 12px;">
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font</label>
-                        <select id="overlayFont" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                            <option value="Inter, sans-serif" style="font-family: Inter, sans-serif;">Inter</option>
-                            <option value="'Roboto', sans-serif" style="font-family: 'Roboto', sans-serif;">Roboto</option>
-                            <option value="'Outfit', sans-serif" style="font-family: 'Outfit', sans-serif;">Outfit</option>
-                            <option value="'Poppins', sans-serif" style="font-family: 'Poppins', sans-serif;">Poppins</option>
-                            <option value="'Nunito', sans-serif" style="font-family: 'Nunito', sans-serif;">Nunito</option>
-                            <option value="'Montserrat', sans-serif" style="font-family: 'Montserrat', sans-serif;">Montserrat</option>
-                            <option value="'Oswald', sans-serif" style="font-family: 'Oswald', sans-serif;">Oswald</option>
-                            <option value="'Bebas Neue', cursive" style="font-family: 'Bebas Neue', cursive;">Bebas Neue</option>
-                            <option value="Georgia, serif" style="font-family: Georgia, serif;">Georgia</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font Size</label>
-                        <select id="overlayFontSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                            <option value="0.9em">Small</option>
-                            <option value="1.1em">Medium</option>
-                            <option value="1.3em" selected>Default</option>
-                            <option value="1.6em">Large</option>
-                            <option value="2em">X-Large</option>
-                            <option value="2.5em">XX-Large</option>
-                        </select>
-                    </div>
-
-                    <div style="margin-top: 12px;">
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
-                        <select id="overlayAnimation" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                            <option value="">No animation</option>
-                            <option value="anim-popIn">Pop In</option>
-                            <option value="anim-slideIn">Slide In</option>
-                            <option value="anim-fadeIn">Fade In</option>
-                            <option value="anim-bounceIn">Bounce In</option>
-                            <option value="anim-zoomIn">Zoom In</option>
-                            <option value="anim-flipIn">Flip In</option>
-                            <option value="anim-rotateIn">Rotate In</option>
-                            <option value="anim-swingIn">Swing In</option>
-                            <option value="anim-rollIn">Roll In</option>
-                        </select>
-                    </div>
-
-                    <div style="margin-top: 12px;">
-                        <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Message Disappear (secs)</label>
-                        <select id="overlayDisappear" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                            <option value="0">Never</option>
-                            <option value="15">15 seconds</option>
-                            <option value="30">30 seconds</option>
-                            <option value="60">60 seconds</option>
-                            <option value="120">2 minutes</option>
-                        </select>
-                    </div>
-
-                    <div style="margin-top: 12px;">
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                            <input type="checkbox" id="overlayShowChats" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
-                            <span style="color: #aaa; font-size: 0.85em;">Show Text Chats</span>
-                        </label>
-                    </div>
-
-                    <div style="margin-top: 12px;">
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                            <input type="checkbox" id="overlayHideBots" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
-                            <span style="color: #aaa; font-size: 0.85em;">Hide Bot Messages</span>
-                        </label>
+                    <div id="twitchLiveStatus" style="display:flex;align-items:center;gap:6px; position:relative;">
+                        <span class="live-dot" id="twitchDot"></span>
+                        <span style="font-size:1em;">Twitch</span>
                     </div>
                 </div>
             </div>
-            <script>
-                function refreshOverlay() {
-                    if (window.connection && window.connection.socket) {
-                        window.connection.socket.emit('refreshOverlay');
-                        showNotification('Sent refresh command to OBS overlay!', 'success');
-                    } else {
-                        showNotification('Not connected to server!', 'error');
-                    }
-                }
-                
-                function saveOverlaySettings() {
-                    const transparent = document.getElementById('overlayTransparent').checked;
-                    const settings = {
-                        bgColor: transparent ? 'transparent' : document.getElementById('overlayBgColor').value,
-                        fontColor: document.getElementById('overlayFontColor').value,
-                        transparent: transparent,
-                        fontFamily: document.getElementById('overlayFont').value,
-                        fontSize: document.getElementById('overlayFontSize').value,
-                        animation: document.getElementById('overlayAnimation').value,
-                        disappear: document.getElementById('overlayDisappear').value,
-                        hideBots: document.getElementById('overlayHideBots').checked ? '1' : '0',
-                        showChats: document.getElementById('overlayShowChats').checked ? '1' : '0',
-                        showLikes: document.getElementById('filterTiktokLikes').checked ? '1' : '0',
-                        showFollows: document.getElementById('filterTiktokFollows').checked ? '1' : '0',
-                        showJoins: document.getElementById('filterTiktokJoins').checked ? '1' : '0'
-                    };
-                    localStorage.setItem('overlaySettings', JSON.stringify(settings));
-                    
-                    if (window.connection && window.connection.socket) {
-                        window.connection.socket.emit('updateOverlaySettings', settings);
-                    }
-                }
 
-                function loadOverlaySettings() {
-                    const saved = localStorage.getItem('overlaySettings');
-                    if (saved) {
-                        try {
-                            const settings = JSON.parse(saved);
-                            
-                            if (settings.bgColor) {
-                                document.getElementById('overlayBgColor').value = settings.bgColor;
-                                document.getElementById('overlayBgColorHex').value = settings.bgColor;
-                            }
-                            if (settings.fontColor) {
-                                document.getElementById('overlayFontColor').value = settings.fontColor;
-                                document.getElementById('overlayFontColorHex').value = settings.fontColor;
-                            }
-                            if (typeof settings.transparent !== 'undefined') {
-                                document.getElementById('overlayTransparent').checked = settings.transparent;
-                                updateBgColorFromToggle();
-                            }
-                            const fontVal = settings.fontFamily || settings.font;
-                            if (fontVal) {
-                                document.getElementById('overlayFont').value = fontVal;
-                            }
-                            if (settings.fontSize) {
-                                document.getElementById('overlayFontSize').value = settings.fontSize;
-                            }
-                            if (settings.animation) {
-                                document.getElementById('overlayAnimation').value = settings.animation;
-                            }
-                            if (settings.disappear) {
-                                document.getElementById('overlayDisappear').value = settings.disappear;
-                            }
-                            if (typeof settings.hideBots !== 'undefined') {
-                                document.getElementById('overlayHideBots').checked = (settings.hideBots === '1' || settings.hideBots === true);
-                            }
-                            if (typeof settings.showChats !== 'undefined') {
-                                document.getElementById('overlayShowChats').checked = (settings.showChats === '1' || settings.showChats === true);
-                            }
-                            if (typeof settings.showLikes !== 'undefined') {
-                                const el = document.getElementById('filterTiktokLikes');
-                                if (el) el.checked = (settings.showLikes === '1' || settings.showLikes === true);
-                            }
-                            if (typeof settings.showFollows !== 'undefined') {
-                                const el = document.getElementById('filterTiktokFollows');
-                                if (el) el.checked = (settings.showFollows === '1' || settings.showFollows === true);
-                            }
-                            if (typeof settings.showJoins !== 'undefined') {
-                                const el = document.getElementById('filterTiktokJoins');
-                                if (el) el.checked = (settings.showJoins === '1' || settings.showJoins === true);
-                            }
-                        } catch (e) {
-                            console.error('Failed to load overlay settings', e);
-                        }
-                    }
+            <div class="description"></div>
 
-                    // Restore saved channel names if input fields are empty
-                    try {
-                        const savedTikTok = localStorage.getItem('saved_tiktok_channel');
-                        if (savedTikTok && !$('#uniqueIdInput').val()) {
-                            $('#uniqueIdInput').val(savedTikTok);
-                        }
-                        const savedKick = localStorage.getItem('saved_kick_channel');
-                        if (savedKick && !$('#kickLinkInput').val()) {
-                            $('#kickLinkInput').val(savedKick);
-                        }
-                        const savedTwitch = localStorage.getItem('saved_twitch_channel');
-                        if (savedTwitch && !$('#twitchInput').val()) {
-                            $('#twitchInput').val(savedTwitch);
-                        }
-                    } catch (e) {}
-                }
-                
-                // Load settings when DOM is ready
-                document.addEventListener('DOMContentLoaded', () => {
-                    loadOverlaySettings();
-                    
-                    $('#uniqueIdInput').on('input change', function() {
-                        try { localStorage.setItem('saved_tiktok_channel', this.value.trim()); } catch(e) {}
-                    });
-                    $('#kickLinkInput').on('input change', function() {
-                        try { localStorage.setItem('saved_kick_channel', this.value.trim()); } catch(e) {}
-                    });
-                    $('#twitchInput').on('input change', function() {
-                        try { localStorage.setItem('saved_twitch_channel', this.value.trim()); } catch(e) {}
-                    });
-                });
-            </script>
-        </div>
-    </div>
-
-    <div class="inputFields">
-        <p>Enter the <b>@username</b> of a user who is currently live:</p>
-        <input type="text" id="uniqueIdInput" placeholder="TikTok username (e.g. username)" autocomplete="off">
-        <input type="button" id="connectButton" value="connect">
-        <br>
-        <p>Enter the <b>Kick channel name</b> (e.g. somechannel):</p>
-        <input type="text" id="kickLinkInput" placeholder="Kick channel name (e.g. somechannel)" autocomplete="off">
-        <input type="button" id="kickConnectButton" value="connect">
-        <input type="button" id="kickPlayerButton" value="Watch Stream" onclick="toggleKickPlayer()" style="display: none; margin-left: 10px; background-color: #53fc18; color: black; font-weight: bold; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <input type="button" id="kickAuthButton" value="Authorize Kick 🔑" onclick="authorizeKick()" style="display: none; margin-left: 10px; background-color: #53fc18; color: black; font-weight: bold; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <input type="button" id="kickUnauthButton" value="Logout Kick ❌" onclick="unauthorizeKick()" style="display: none; margin-left: 10px; background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <span id="kickUserInfo" style="display: none; margin-left: 10px; font-weight: bold; color: #53fc18; font-size: 14px; vertical-align: middle;">Logged in as: <span id="kickUsername"></span></span>
-        <br>
-        <p>Enter the <b>Twitch channel name</b>:</p>
-        <input type="text" id="twitchInput" placeholder="Twitch channel name" autocomplete="off">
-        <input type="button" id="twitchConnectButton" value="connect">
-        <input type="button" id="twitchPlayerButton" value="Watch Stream" onclick="toggleTwitchPlayer()" style="display: none; margin-left: 10px; background-color: #9146FF; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <input type="button" id="twitchClipButton" value="Clip Stream 🎬" onclick="createTwitchClip()" style="display: none; margin-left: 10px; background-color: #ffaa00; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <input type="button" id="twitchAuthButton" value="Authorize Twitch 🔑" onclick="authorizeTwitch()" style="display: none; margin-left: 10px; background-color: #6441a5; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <input type="button" id="twitchUnauthButton" value="Logout Twitch ❌" onclick="unauthorizeTwitch()" style="display: none; margin-left: 10px; background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
-        <span id="twitchUserInfo" style="display: none; margin-left: 10px; font-weight: bold; color: #a970ff; font-size: 14px; vertical-align: middle;">Logged in as: <span id="twitchUsername"></span></span>
-        <br>
-    </div>
-
-    <script>
-        function unauthorizeKick() {
-            if (confirm("Are you sure you want to log out of Kick? You will lose channel management capabilities until you re-authorize.")) {
-                try {
-                    localStorage.removeItem('saved_kick_token');
-                    localStorage.removeItem('saved_kick_username');
-                } catch(e) {}
-                fetch('/api/kick/auth/logout', { method: 'POST' })
-                    .then(() => window.location.reload());
-            }
-        }
-
-        function authorizeKick() {
-            fetch('/api/kick/auth/url')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.url) {
-                        const width = 500;
-                        const height = 700;
-                        const left = (screen.width - width) / 2;
-                        const top = (screen.height - height) / 2;
-                        window.open(data.url, 'Kick Auth', `width=${width},height=${height},top=${top},left=${left}`);
-                    } else {
-                        alert('Error getting Kick authorization URL: ' + data.error);
-                    }
-                })
-                .catch(err => {
-                    console.error('Failed to start Kick auth', err);
-                    alert('Network error connecting to backend.');
-                });
-        }
-
-        function unauthorizeTwitch() {
-            if (confirm("Are you sure you want to log out of Twitch? You will lose moderation and follow capabilities until you re-authorize.")) {
-                try {
-                    localStorage.removeItem('saved_twitch_token');
-                } catch(e) {}
-                fetch('/api/twitch/auth/logout', { method: 'POST' })
-                    .then(() => window.location.reload());
-            }
-        }
-
-        function authorizeTwitch() {
-            fetch('/api/twitch/auth/url')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.url) {
-                        const width = 500;
-                        const height = 700;
-                        const left = (screen.width - width) / 2;
-                        const top = (screen.height - height) / 2;
-                        window.open(data.url, 'Twitch Auth', `width=${width},height=${height},top=${top},left=${left}`);
-                    } else {
-                        alert('Error getting authorization URL: ' + data.error);
-                    }
-                })
-                .catch(err => {
-                    console.error('Failed to start auth', err);
-                    alert('Network error connecting to backend.');
-                });
-        }
-    </script>
-
-
-    
-    <div id="kickPlayerContainer" style="display: none; width: 100%; max-width: 800px; margin: 20px auto; text-align: left; aspect-ratio: 16/9; overflow: hidden; position: relative;"></div>
-    <div id="twitchPlayerContainer" style="display: none; width: 100%; max-width: 800px; margin: 20px auto; text-align: center; aspect-ratio: 16/9;"></div>
-
-
-    <!-- Kick stats disabled (code preserved) -->
-    <div id="kickStats" style="display: none !important;"></div>
-
-    <div id="roomStats">
-      <div id="tiktokStats"></div>
-      <div id="tiktokFilters" style="display: none; justify-content: center; gap: 15px; margin-top: 10px;">
-          <label><input type="checkbox" id="filterTiktokLikes" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Likes</label>
-          <label><input type="checkbox" id="filterTiktokFollows" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Follows/Shares</label>
-          <label><input type="checkbox" id="filterTiktokJoins" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Joins</label>
-      </div>
-    </div> <!-- End roomStats -->
-    </div> <!-- End mainDashboardTop -->
-
-    <!-- Main Dashboard Bottom Chat Dock -->
-    <div id="mainDashboardBottomDock" class="bottom-chat-dock">
-        <div id="chatResizeHandle" class="dock-resize-handle" onmousedown="initMainDockResize(event)" ontouchstart="initMainDockResize(event)">
-            <div></div>
-        </div>
-        <div id="mainChatDockContent" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;">
-            <div id="mainChatContainer" class="in-dock" style="position: relative; height: 100%; display: flex; flex-direction: column; background: #23243a; overflow: hidden;">
-                <h3 class="containerheader" style="background: #1a1a1a; margin: 0; padding: 10px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
-                    <span>Chats</span>
-                    <span id="showPinnedBtn" style="display: none; cursor: pointer; font-size: 12px; font-weight: normal; color: #ffaa00; background: #333; padding: 2px 8px; border-radius: 4px;" onclick="showPinnedMessage()">📌 Show Pin</span>
-                </h3>
-                <div id="pinnedMessageContainer" style="display: none; flex-shrink: 0; padding: 10px; border-bottom: 1px solid #444; background: #2a2a2a; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 100; transition: all 0.3s ease-out; overflow: hidden;">
-                    <div style="font-size: 12px; color: #ffaa00; font-weight: bold; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
-                        <span>📌 Pinned Message</span>
-                        <div style="display: flex; gap: 12px;">
-                            <span style="cursor: pointer; color: #aaa;" onclick="hidePinnedMessage()" title="Hide locally">👁️‍🗨️ Hide</span>
-                            <span style="cursor: pointer; color: #aaa;" onclick="unpinMessage()" title="Unpin on Twitch (Mod/Broadcaster)">✕ Unpin</span>
-                        </div>
-                    </div>
-                    <div id="pinnedMessageContent" style="max-height: 100px; overflow-y: auto; font-size: 0.9em; transition: opacity 0.3s ease-out;"></div>
+            <!-- Overlay Customization Panel -->
+            <div id="overlayPanel" style="background: linear-gradient(135deg, #1a1c2e 0%, #16181f 100%); border: 1px solid #444; border-radius: 12px; padding: 18px 22px; margin: 18px auto; max-width: 700px; box-shadow: 0 4px 24px rgba(0,0,0,0.4);">
+                <div id="overlayPanelHeader" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="const body = document.getElementById('overlayPanelBody'); const icon = document.getElementById('expandIcon'); if(body.style.display === 'none') { body.style.display = 'block'; icon.style.transform = 'rotate(180deg)'; } else { body.style.display = 'none'; icon.style.transform = 'rotate(0deg)'; }">
+                    <h3 style="margin: 0; color: #e3e5eb; font-size: 1em; display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 1.2em;">🎨</span> OBS Overlay Customization
+                    </h3>
+                    <span style="color: #aaa; font-size: 0.85em; display: flex; align-items: center; gap: 4px;">
+                        click to expand <span id="expandIcon" style="display: inline-block; transition: transform 0.3s ease;">▼</span>
+                    </span>
                 </div>
-                <!-- Twitch Ad Alert Banner at Top of Chat Reader -->
-                <div id="twitchAdChatBanner" style="display: none; flex-shrink: 0; padding: 10px 14px; background: linear-gradient(135deg, rgba(255, 85, 85, 0.35), rgba(145, 70, 255, 0.45)); border-bottom: 1px solid #9146FF; font-size: 13px; font-weight: bold; color: #fff; z-index: 100; transition: all 0.3s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span id="adBannerIcon" style="font-size: 1.3em;">🚨</span>
-                            <span id="adBannerStatusText">Twitch Ads Running!</span>
-                        </div>
-                        <span id="adBannerCountdown" style="background: rgba(0, 0, 0, 0.4); padding: 3px 10px; border-radius: 12px; font-weight: 800; font-size: 0.85em; color: #ffaa00; border: 1px solid rgba(255,255,255,0.15);">0s remaining</span>
+
+                <div id="overlayPanelBody" style="display: none; margin-top: 14px; border-top: 1px solid #444; padding-top: 14px;">
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">
+                        <button onclick="previewOverlay()" style="background: #2a2d3e; color: #e3e5eb; border: 1px solid #444; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9em; font-weight: 500;" title="Open live overlay preview in a new tab">👁️ Preview</button>
+                        <button onclick="copyOverlayUrl()" style="background: linear-gradient(90deg, #58a6ff, #9146FF); color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.95em; box-shadow: 0 2px 8px rgba(145,70,255,0.3);" title="Generate and copy OBS Browser Source URL to clipboard">📋 Copy Overlay URL</button>
+                        <button onclick="refreshOverlay()" style="background: #d92d2d; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9em;" title="Force refresh the OBS overlay if it freezes">🔄 Refresh Overlay</button>
                     </div>
-                </div>
-                <div class="chatcontainer" style="flex: 1; min-height: 0; overflow-y: auto; height: auto; margin: 0; border-radius: 0; box-shadow: none; background: transparent; padding-bottom: 12px;">
-                </div>
-                <!-- Chat Input Box -->
-                <div id="chatInputContainer" style="display: none; background: #2a2a2a; padding: 10px; border-top: 1px solid #444; position: relative; flex-direction: column; flex-shrink: 0;">
-                    <div id="replyIndicator" style="display: none; font-size: 0.8em; color: #aaa; margin-bottom: 5px;">
-                        Replying to <span id="replyUsername" style="color: #9146FF; font-weight: bold;"></span> 
-                        <span style="cursor: pointer; float: right; color: #ff5555; font-weight: bold;" onclick="cancelReply()">✕</span>
-                    </div>
-                    <div class="chat-input-flex-wrapper">
-                        <input type="text" id="chatInput" placeholder="Send a message to Twitch..." autocomplete="off" onkeypress="handleChatInputKeyPress(event)">
-                        <div class="chat-input-actions">
-                            <button id="toggleEmotePickerBtn" onclick="toggleEmotePicker()" style="background: transparent; color: #aaa; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;">😊</button>
-                            <button id="showBannedUsersBtn" onclick="showBannedUsersModal()" title="Moderation: View banned/timed out users" style="background: transparent; color: #9146FF; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#bf7fff'" onmouseout="this.style.color='#9146FF'">🛡️</button>
-                            <button id="showChannelActionsBtn" onclick="showChannelActionsModal()" title="Channel Actions: Edit Stream Info & Raid" style="background: transparent; color: #9146FF; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#bf7fff'" onmouseout="this.style.color='#9146FF'">🎬</button>
-                            <div style="display: inline-flex; align-items: center; position: relative;">
-                                <button id="showPollBtn" onclick="openPollModal()" title="Stream Poll: Create & Manage Polls" style="background: transparent; color: #ffaa00; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.25)'" onmouseout="this.style.transform='scale(1)'">📊</button>
-                                <span id="activePollTicker" onclick="openPollModal()" style="display: none; background: #ffaa00; color: #000; font-weight: bold; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; cursor: pointer; margin-left: 2px; vertical-align: middle; font-family: monospace;" title="Active Poll Timer - Click to view">⏱️ <span id="activePollTickerText">00:00</span></span>
+                    <div id="overlayUrlBox" onclick="copyOverlayUrl()" title="Click to copy" style="display: none; margin-bottom: 14px; background: #0d0f18; border-radius: 6px; padding: 10px 14px; font-size: 0.82em; color: #58a6ff; word-break: break-all; border: 1px solid #333; cursor: pointer;"></div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <!-- Column 1: Colors -->
+                        <div>
+                            <div style="margin-bottom: 12px;">
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Background Color</label>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <input type="color" id="overlayBgColor" value="#18171c" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayBgColorHex').value = this.value; saveOverlaySettings();">
+                                    <input type="text" id="overlayBgColorHex" value="#18171c" placeholder="#18171c" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayBgColor').value = this.value;} saveOverlaySettings();">
+                                </div>
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px;">
+                                    <input type="checkbox" id="overlayTransparent" style="width:14px;height:14px;cursor:pointer;" onchange="updateBgColorFromToggle(); saveOverlaySettings();">
+                                    <span style="color: #aaa; font-size: 0.85em;">Transparent Background</span>
+                                </label>
                             </div>
-                            <div id="twitchAdTracker" style="display: none; font-size: 0.75em; background: rgba(145, 70, 255, 0.25); padding: 3px 9px; border-radius: 12px; color: #e3e5eb; margin-left: 4px; white-space: nowrap;">
-                                <span id="twitchAdStatus">Ads: Checking...</span>
+
+                            <div>
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Text Color</label>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <input type="color" id="overlayFontColor" value="#e3e5eb" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayFontColorHex').value = this.value; saveOverlaySettings();">
+                                    <input type="text" id="overlayFontColorHex" value="#e3e5eb" placeholder="#e3e5eb" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayFontColor').value = this.value;} saveOverlaySettings();">
+                                </div>
                             </div>
                         </div>
-                        <button id="sendChatBtn" onclick="sendTwitchChat()" style="background: #9146FF; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; flex-shrink: 0;">Send</button>
-                    </div>
-                    <!-- Emote Picker Window -->
-                    <div id="emotePicker" class="custom-scrollbar" style="display: none; position: absolute; bottom: calc(100% + 10px); right: 10px; background: #1f1f23; border: 1px solid #444; border-radius: 6px; padding: 10px; width: 300px; max-height: 250px; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 10px rgba(0,0,0,0.5);">
-                        <h4 style="margin: 0 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Channel Emotes</h4>
-                        <div id="channelEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
-                        <h4 style="margin: 15px 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Global Emotes</h4>
-                        <div id="globalEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+
+                        <!-- Column 2: Typography -->
+                        <div>
+                            <div style="margin-bottom: 12px;">
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font</label>
+                                <select id="overlayFont" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="Inter, sans-serif" style="font-family: Inter, sans-serif;">Inter</option>
+                                    <option value="'Roboto', sans-serif" style="font-family: 'Roboto', sans-serif;">Roboto</option>
+                                    <option value="'Outfit', sans-serif" style="font-family: 'Outfit', sans-serif;">Outfit</option>
+                                    <option value="'Poppins', sans-serif" style="font-family: 'Poppins', sans-serif;">Poppins</option>
+                                    <option value="'Nunito', sans-serif" style="font-family: 'Nunito', sans-serif;">Nunito</option>
+                                    <option value="'Montserrat', sans-serif" style="font-family: 'Montserrat', sans-serif;">Montserrat</option>
+                                    <option value="'Oswald', sans-serif" style="font-family: 'Oswald', sans-serif;">Oswald</option>
+                                    <option value="'Bebas Neue', cursive" style="font-family: 'Bebas Neue', cursive;">Bebas Neue</option>
+                                    <option value="Georgia, serif" style="font-family: Georgia, serif;">Georgia</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font Size</label>
+                                <select id="overlayFontSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="0.9em">Small</option>
+                                    <option value="1.1em">Medium</option>
+                                    <option value="1.3em" selected>Default</option>
+                                    <option value="1.6em">Large</option>
+                                    <option value="2em">X-Large</option>
+                                    <option value="2.5em">XX-Large</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
+                                <select id="overlayAnimation" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="">No animation</option>
+                                    <option value="anim-popIn">Pop In</option>
+                                    <option value="anim-slideIn">Slide In</option>
+                                    <option value="anim-fadeIn">Fade In</option>
+                                    <option value="anim-bounceIn">Bounce In</option>
+                                    <option value="anim-zoomIn">Zoom In</option>
+                                    <option value="anim-flipIn">Flip In</option>
+                                    <option value="anim-rotateIn">Rotate In</option>
+                                    <option value="anim-swingIn">Swing In</option>
+                                    <option value="anim-rollIn">Roll In</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Message Disappear (secs)</label>
+                                <select id="overlayDisappear" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="0">Never</option>
+                                    <option value="15">15 seconds</option>
+                                    <option value="30">30 seconds</option>
+                                    <option value="60">60 seconds</option>
+                                    <option value="120">2 minutes</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                    <input type="checkbox" id="overlayShowChats" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
+                                    <span style="color: #aaa; font-size: 0.85em;">Show Text Chats</span>
+                                </label>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                    <input type="checkbox" id="overlayHideBots" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
+                                    <span style="color: #aaa; font-size: 0.85em;">Hide Bot Messages</span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div> <!-- End mainChatContainer -->
-            <!-- Scroll to bottom button -->
-            <button id="scrollToBottomBtn" style="position: fixed; bottom: 20px; right: 20px; background: #1db954; color: white; border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 20px; cursor: pointer; display: none; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.3);" onclick="scrollToBottom()">↓</button>
-        </div> <!-- End mainChatDockContent -->
-    </div> <!-- End mainDashboardBottomDock -->
-    </div> <!-- End mainDashboardView -->
+            </div>
+
+            <div class="inputFields">
+                <p>Enter the <b>@username</b> of a user who is currently live:</p>
+                <input type="text" id="uniqueIdInput" placeholder="TikTok username (e.g. username)" autocomplete="off">
+                <input type="button" id="connectButton" value="connect">
+                <br>
+                <p>Enter the <b>Kick channel name</b> (e.g. somechannel):</p>
+                <input type="text" id="kickLinkInput" placeholder="Kick channel name (e.g. somechannel)" autocomplete="off">
+                <input type="button" id="kickConnectButton" value="connect">
+                <input type="button" id="kickPlayerButton" value="Watch Stream" onclick="toggleKickPlayer()" style="display: none; margin-left: 10px; background-color: #53fc18; color: black; font-weight: bold; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <input type="button" id="kickAuthButton" value="Authorize Kick 🔑" onclick="authorizeKick()" style="display: none; margin-left: 10px; background-color: #53fc18; color: black; font-weight: bold; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <input type="button" id="kickUnauthButton" value="Logout Kick ❌" onclick="unauthorizeKick()" style="display: none; margin-left: 10px; background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <span id="kickUserInfo" style="display: none; margin-left: 10px; font-weight: bold; color: #53fc18; font-size: 14px; vertical-align: middle;">Logged in as: <span id="kickUsername"></span></span>
+                <br>
+                <p>Enter the <b>Twitch channel name</b>:</p>
+                <input type="text" id="twitchInput" placeholder="Twitch channel name" autocomplete="off">
+                <input type="button" id="twitchConnectButton" value="connect">
+                <input type="button" id="twitchPlayerButton" value="Watch Stream" onclick="toggleTwitchPlayer()" style="display: none; margin-left: 10px; background-color: #9146FF; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <input type="button" id="twitchClipButton" value="Clip Stream 🎬" onclick="createTwitchClip()" style="display: none; margin-left: 10px; background-color: #ffaa00; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <input type="button" id="twitchAuthButton" value="Authorize Twitch 🔑" onclick="authorizeTwitch()" style="display: none; margin-left: 10px; background-color: #6441a5; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <input type="button" id="twitchUnauthButton" value="Logout Twitch ❌" onclick="unauthorizeTwitch()" style="display: none; margin-left: 10px; background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">
+                <span id="twitchUserInfo" style="display: none; margin-left: 10px; font-weight: bold; color: #a970ff; font-size: 14px; vertical-align: middle;">Logged in as: <span id="twitchUsername"></span></span>
+                <br>
+            </div>
+
+            <div id="kickPlayerContainer" style="display: none; width: 100%; max-width: 800px; margin: 20px auto; text-align: left; aspect-ratio: 16/9; overflow: hidden; position: relative;"></div>
+            <div id="twitchPlayerContainer" style="display: none; width: 100%; max-width: 800px; margin: 20px auto; text-align: center; aspect-ratio: 16/9;"></div>
+
+            <div id="roomStats">
+                <div id="tiktokStats"></div>
+                <div id="tiktokFilters" style="display: none; justify-content: center; gap: 15px; margin-top: 10px;">
+                    <label><input type="checkbox" id="filterTiktokLikes" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Likes</label>
+                    <label><input type="checkbox" id="filterTiktokFollows" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Follows/Shares</label>
+                    <label><input type="checkbox" id="filterTiktokJoins" checked onchange="toggleTiktokFilters(); saveOverlaySettings();"> Show Joins</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Bottom Chat Dock -->
+        <div id="mainDashboardBottomDock" class="bottom-chat-dock">
+            <div id="chatResizeHandle" class="dock-resize-handle" onmousedown="initMainDockResize(event)" ontouchstart="initMainDockResize(event)">
+                <div></div>
+            </div>
+            <div id="mainChatDockContent" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;">
+                <div id="mainChatContainer" class="in-dock" style="position: relative; height: 100%; display: flex; flex-direction: column; background: #23243a; overflow: hidden;">
+                    <h3 class="containerheader" style="background: #1a1a1a; margin: 0; padding: 10px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+                        <span>Chats</span>
+                        <span id="showPinnedBtn" style="display: none; cursor: pointer; font-size: 12px; font-weight: normal; color: #ffaa00; background: #333; padding: 2px 8px; border-radius: 4px;" onclick="showPinnedMessage()">📌 Show Pin</span>
+                    </h3>
+                    <div id="pinnedMessageContainer" style="display: none; flex-shrink: 0; padding: 10px; border-bottom: 1px solid #444; background: #2a2a2a; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 100; transition: all 0.3s ease-out; overflow: hidden;">
+                        <div style="font-size: 12px; color: #ffaa00; font-weight: bold; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
+                            <span>📌 Pinned Message</span>
+                            <div style="display: flex; gap: 12px;">
+                                <span style="cursor: pointer; color: #aaa;" onclick="hidePinnedMessage()" title="Hide locally">👁️‍🗨️ Hide</span>
+                                <span style="cursor: pointer; color: #aaa;" onclick="unpinMessage()" title="Unpin on Twitch (Mod/Broadcaster)">✕ Unpin</span>
+                            </div>
+                        </div>
+                        <div id="pinnedMessageContent" style="max-height: 100px; overflow-y: auto; font-size: 0.9em; transition: opacity 0.3s ease-out;"></div>
+                    </div>
+                    <!-- Twitch Ad Alert Banner -->
+                    <div id="twitchAdChatBanner" style="display: none; flex-shrink: 0; padding: 10px 14px; background: linear-gradient(135deg, rgba(255, 85, 85, 0.35), rgba(145, 70, 255, 0.45)); border-bottom: 1px solid #9146FF; font-size: 13px; font-weight: bold; color: #fff; z-index: 100; transition: all 0.3s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span id="adBannerIcon" style="font-size: 1.3em;">🚨</span>
+                                <span id="adBannerStatusText">Twitch Ads Running!</span>
+                            </div>
+                            <span id="adBannerCountdown" style="background: rgba(0, 0, 0, 0.4); padding: 3px 10px; border-radius: 12px; font-weight: 800; font-size: 0.85em; color: #ffaa00; border: 1px solid rgba(255,255,255,0.15);">0s remaining</span>
+                        </div>
+                    </div>
+                    <div class="chatcontainer" style="flex: 1; min-height: 0; overflow-y: auto; height: auto; margin: 0; border-radius: 0; box-shadow: none; background: transparent; padding-bottom: 12px;"></div>
+                    <!-- Chat Input Box -->
+                    <div id="chatInputContainer" style="display: none; background: #2a2a2a; padding: 10px; border-top: 1px solid #444; position: relative; flex-direction: column; flex-shrink: 0;">
+                        <div id="replyIndicator" style="display: none; font-size: 0.8em; color: #aaa; margin-bottom: 5px;">
+                            Replying to <span id="replyUsername" style="color: #9146FF; font-weight: bold;"></span>
+                            <span style="cursor: pointer; float: right; color: #ff5555; font-weight: bold;" onclick="cancelReply()">✕</span>
+                        </div>
+                        <div class="chat-input-flex-wrapper">
+                            <input type="text" id="chatInput" placeholder="Send a message to Twitch..." autocomplete="off" onkeypress="handleChatInputKeyPress(event)">
+                            <div class="chat-input-actions">
+                                <button id="toggleEmotePickerBtn" onclick="toggleEmotePicker()" style="background: transparent; color: #aaa; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;">😊</button>
+                                <button id="showBannedUsersBtn" onclick="showBannedUsersModal()" title="Moderation: View banned/timed out users" style="background: transparent; color: #9146FF; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#bf7fff'" onmouseout="this.style.color='#9146FF'">🛡️</button>
+                                <button id="showChannelActionsBtn" onclick="showChannelActionsModal()" title="Channel Actions: Edit Stream Info & Raid" style="background: transparent; color: #9146FF; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#bf7fff'" onmouseout="this.style.color='#9146FF'">🎬</button>
+                                <div style="display: inline-flex; align-items: center; position: relative;">
+                                    <button id="showPollBtn" onclick="openPollModal()" title="Stream Poll: Create & Manage Polls" style="background: transparent; color: #ffaa00; border: none; padding: 0 5px; font-size: 1.4em; cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.25)'" onmouseout="this.style.transform='scale(1)'">📊</button>
+                                    <span id="activePollTicker" onclick="openPollModal()" style="display: none; background: #ffaa00; color: #000; font-weight: bold; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; cursor: pointer; margin-left: 2px; vertical-align: middle; font-family: monospace;" title="Active Poll Timer - Click to view">⏱️ <span id="activePollTickerText">00:00</span></span>
+                                </div>
+                                <div id="twitchAdTracker" style="display: none; font-size: 0.75em; background: rgba(145, 70, 255, 0.25); padding: 3px 9px; border-radius: 12px; color: #e3e5eb; margin-left: 4px; white-space: nowrap;">
+                                    <span id="twitchAdStatus">Ads: Checking...</span>
+                                </div>
+                            </div>
+                            <button id="sendChatBtn" onclick="sendTwitchChat()" style="background: #9146FF; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; flex-shrink: 0;">Send</button>
+                        </div>
+                        <!-- Emote Picker Window -->
+                        <div id="emotePicker" class="custom-scrollbar" style="display: none; position: absolute; bottom: calc(100% + 10px); right: 10px; background: #1f1f23; border: 1px solid #444; border-radius: 6px; padding: 10px; width: 300px; max-height: 250px; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 10px rgba(0,0,0,0.5);">
+                            <h4 style="margin: 0 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Channel Emotes</h4>
+                            <div id="channelEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+                            <h4 style="margin: 15px 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Global Emotes</h4>
+                            <div id="globalEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+                        </div>
+                    </div>
+                </div>
+                <button id="scrollToBottomBtn" style="position: fixed; bottom: 20px; right: 20px; background: #1db954; color: white; border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 20px; cursor: pointer; display: none; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.3);" onclick="scrollToBottom()">↓</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Container for User-Added Custom Website Views -->
     <div id="customViewsContainer"></div>
@@ -498,7 +310,7 @@
 
                 <label for="newTabUrl">Website or Stream URL</label>
                 <input type="text" id="newTabUrl" placeholder="Enter any URL (e.g. kick.com, youtube.com, wikipedia.org)..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewTab();}">
-                
+
                 <label for="newTabTitle">Tab Title (Optional)</label>
                 <input type="text" id="newTabTitle" placeholder="Auto-detected from URL if left empty" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewTab();}">
 
@@ -524,7 +336,7 @@
                 <input type="hidden" id="editTabId">
                 <label for="editTabUrl">Website URL</label>
                 <input type="text" id="editTabUrl" placeholder="https://..." autocomplete="off" onkeypress="if(event.key==='Enter') saveEditedTab()">
-                
+
                 <label for="editTabTitle">Page Title</label>
                 <input type="text" id="editTabTitle" placeholder="Page title" autocomplete="off" onkeypress="if(event.key==='Enter') saveEditedTab()">
             </div>
@@ -535,85 +347,10 @@
         </div>
     </div>
 
-    <script>
-    function buildOverlayUrl() {
-    let tiktokUsername = $('#uniqueIdInput').val().trim() || localStorage.getItem('saved_tiktok_channel') || '';
-    let kickChannel = $('#kickLinkInput').val().trim() || localStorage.getItem('saved_kick_channel') || '';
-    let twitchChannel = $('#twitchInput').val().trim() || localStorage.getItem('saved_twitch_channel') || '';
-
-    // Persist current inputs to localStorage
-    if (tiktokUsername) { try { localStorage.setItem('saved_tiktok_channel', tiktokUsername); } catch(e) {} }
-    if (kickChannel) { try { localStorage.setItem('saved_kick_channel', kickChannel); } catch(e) {} }
-    if (twitchChannel) { try { localStorage.setItem('saved_twitch_channel', twitchChannel); } catch(e) {} }
-
-    let url = window.location.origin + '/obs.html?';
-    let params = [];
-
-    if (tiktokUsername) params.push('username=' + encodeURIComponent(tiktokUsername));
-    if (kickChannel)    params.push('kick=' + encodeURIComponent(kickChannel));
-    if (twitchChannel)  params.push('twitch=' + encodeURIComponent(twitchChannel));
-
-    const savedSettings = localStorage.getItem('overlaySettings');
-    if (savedSettings) {
-        try {
-            const settings = JSON.parse(savedSettings);
-            for (const key in settings) {
-                if (settings[key] !== undefined && settings[key] !== null) {
-                    params.push(key + '=' + encodeURIComponent(settings[key]));
-                }
-            }
-        } catch (e) {}
-    }
-    return { url: url + params.join('&'), hasChannel: !!(tiktokUsername || kickChannel || twitchChannel) };
-}
-
-function updateBgColorFromToggle() {
-    const isTransparent = document.getElementById('overlayTransparent').checked;
-    const colorInput = document.getElementById('overlayBgColor');
-    const hexInput = document.getElementById('overlayBgColorHex');
-    colorInput.disabled = isTransparent;
-    hexInput.disabled = isTransparent;
-    hexInput.style.opacity = isTransparent ? '0.4' : '1';
-    colorInput.style.opacity = isTransparent ? '0.4' : '1';
-}
-
-function previewOverlay() {
-    const { url, hasChannel } = buildOverlayUrl();
-    if (!hasChannel) {
-        showNotification('Enter at least one channel name first!', 'error');
-        return;
-    }
-    document.getElementById('overlayPanelBody').style.display = 'block';
-    const box = $('#overlayUrlBox');
-    box.text(url).show();
-    window.open(url, '_blank');
-}
-
-function copyOverlayUrl() {
-    const { url, hasChannel } = buildOverlayUrl();
-    if (!hasChannel) {
-        showNotification('Enter at least one channel name first!', 'error');
-        return;
-    }
-    document.getElementById('overlayPanelBody').style.display = 'block';
-    const box = $('#overlayUrlBox');
-    box.text(url).show();
-    navigator.clipboard.writeText(url).then(() => {
-        showNotification('Overlay URL copied to clipboard! 📋', 'success');
-    }).catch(() => {
-        showNotification('Could not auto-copy. Please copy manually from below.', 'warning');
-    });
-}
-
-function generateOverlay() {
-    copyOverlayUrl();
-}
-
-
-</script>
+    <!-- Twitch User Context Menu -->
     <div id="twitchContextMenu" class="context-menu" style="display: none;">
         <div class="context-menu-header" id="contextMenuHeader" style="display: flex; align-items: center; gap: 10px; text-align: left; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 5px;">
-            <img id="contextMenuAvatar" src="https://static-cdn.jtvnw.net/jtv_user_pictures/xqc-profile_image-9298dca608632101-300x300.jpeg" style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid #9146FF; object-fit: cover;">
+            <img id="contextMenuAvatar" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='24' fill='%2323243a'/%3E%3C/svg%3E" style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid #9146FF; object-fit: cover;">
             <div style="display: flex; flex-direction: column;">
                 <span id="contextMenuUsername" style="font-weight: bold; font-size: 1.1em; color: #fff;">Username</span>
                 <span id="contextMenuFollowDate" style="font-size: 0.85em; color: #ccc;">🤍 Loading...</span>
@@ -647,14 +384,13 @@ function generateOverlay() {
     <div id="bannedUsersModal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1c2e; border: 1px solid #9146FF; border-radius: 14px; padding: 22px; min-width: 360px; max-width: 480px; z-index: 9999; box-shadow: 0 8px 40px rgba(0,0,0,0.7);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
             <h3 style="margin: 0; color: #e3e5eb; font-size: 1em; display: flex; align-items: center; gap: 8px;">🛡️ Banned / Timed-out Users</h3>
-            <button onclick="$('#bannedUsersModal').hide()" style="background: none; border: none; color: #aaa; font-size: 1.4em; cursor: pointer; line-height: 1;">✕</button>
+            <button onclick="closeBannedUsersModal()" style="background: none; border: none; color: #aaa; font-size: 1.4em; cursor: pointer; line-height: 1;">✕</button>
         </div>
         <div id="bannedUsersList" style="max-height: 340px; overflow-y: auto;" class="custom-scrollbar">
             <div style="text-align: center; color: #aaa;">Loading...</div>
         </div>
     </div>
-    <!-- Modal backdrop -->
-    <div id="bannedUsersBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9998;" onclick="$('#bannedUsersModal').hide(); $('#bannedUsersBackdrop').hide();"></div>
+    <div id="bannedUsersBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9998;" onclick="closeBannedUsersModal()"></div>
 
     <!-- Channel Actions Modal -->
     <div id="channelActionsModal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1c2e; border: 1px solid #9146FF; border-radius: 14px; padding: 20px; width: 92vw; max-width: 440px; max-height: 85vh; overflow-y: auto; -webkit-overflow-scrolling: touch; z-index: 9999; box-shadow: 0 8px 40px rgba(0,0,0,0.7); box-sizing: border-box;">
@@ -662,7 +398,7 @@ function generateOverlay() {
             <h3 style="margin: 0; color: #e3e5eb; font-size: 1.1em; display: flex; align-items: center; gap: 8px;">🎬 Channel Actions</h3>
             <button onclick="$('#channelActionsModal').hide(); $('#channelActionsBackdrop').hide();" style="background: none; border: none; color: #aaa; font-size: 1.4em; cursor: pointer; line-height: 1;">×</button>
         </div>
-        
+
         <div style="display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 1px solid #444; padding-bottom: 10px;">
             <button id="tabStreamInfo" onclick="switchChannelActionTab('info')" style="flex: 1; background: #9146FF; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">Stream Info</button>
             <button id="tabRaid" onclick="switchChannelActionTab('raid')" style="flex: 1; background: transparent; color: #aaa; border: 1px solid #444; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">Raid</button>
@@ -676,7 +412,7 @@ function generateOverlay() {
 
             <label style="display: block; color: #aaa; margin-bottom: 5px; font-size: 12px;">STREAM TITLE</label>
             <textarea id="streamTitleInput" disabled style="width: 100%; box-sizing: border-box; background: #0e0e14; border: 1px solid #444; color: white; padding: 10px; border-radius: 4px; margin-bottom: 15px; resize: vertical; min-height: 65px; opacity: 0.5; font-size: 16px;" placeholder="Loading stream info..."></textarea>
-            
+
             <div id="categoryContainer">
                 <label style="display: block; color: #aaa; margin-bottom: 5px; font-size: 12px;">CATEGORY / GAME</label>
                 <div style="position: relative; margin-bottom: 15px;">
@@ -695,13 +431,15 @@ function generateOverlay() {
                 <input type="text" id="raidChannelInput" style="width: 100%; box-sizing: border-box; background: #0e0e14; border: 1px solid #444; color: white; padding: 10px; border-radius: 4px; font-size: 16px;" placeholder="Username (e.g. ninja)" autocomplete="off">
                 <div id="raidSearchResults" class="custom-scrollbar" style="display: none; position: absolute; top: 100%; left: 0; width: 100%; max-height: 200px; overflow-y: auto; background: #1f1f23; border: 1px solid #444; border-top: none; z-index: 10000;"></div>
             </div>
-            
+
             <div style="display: flex; gap: 10px;">
                 <button onclick="startRaid()" style="flex: 1; background: #9146FF; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold;">Start Raid</button>
                 <button onclick="cancelRaid()" style="flex: 1; background: #d92d2d; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold;">Cancel Active Raid</button>
             </div>
         </div>
     </div>
+    <div id="channelActionsBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 9998;" onclick="$('#channelActionsModal').hide(); $('#channelActionsBackdrop').hide();"></div>
+
     <!-- Poll Creation Modal -->
     <div id="pollModal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1c2e; border: 1px solid #ffaa00; border-radius: 14px; padding: 20px; width: 92vw; max-width: 440px; max-height: 85vh; overflow-y: auto; -webkit-overflow-scrolling: touch; z-index: 9999; box-shadow: 0 8px 40px rgba(0,0,0,0.8); box-sizing: border-box;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -781,6 +519,5 @@ function generateOverlay() {
         <button onclick="copyPollOverlayUrl()" style="width: 100%; background: #2a2d3e; color: #58a6ff; border: 1px solid #444; padding: 8px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85em;">📋 Copy Poll Overlay URL for OBS</button>
     </div>
     <div id="pollModalBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 9998;" onclick="$('#pollModal').hide(); $('#pollModalBackdrop').hide();"></div>
-
 </body>
 </html>

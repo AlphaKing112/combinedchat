@@ -1,32 +1,68 @@
-let ipRequestCounts = {};
+let ipRequestCounts = new Map();
 
-let maxIpConnections = 10;
-let maxIpRequestsPerMinute = 5;
+const maxIpConnections = 10;
+const maxIpRequestsPerMinute = 5;
 
-setInterval(() => {
-    ipRequestCounts = {};
-}, 60 * 1000)
+const resetInterval = setInterval(() => {
+    ipRequestCounts.clear();
+}, 60 * 1000);
+if (typeof resetInterval.unref === 'function') {
+    resetInterval.unref();
+}
+
+function isProxyAddress(addr) {
+    if (!addr || typeof addr !== 'string') return false;
+    const clean = addr.replace(/^::ffff:/, '');
+    return (
+        clean === '127.0.0.1' ||
+        clean === '::1' ||
+        clean.startsWith('10.') ||
+        clean.startsWith('192.168.') ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)
+    );
+}
+
+function getSocketIp(socket) {
+    const remoteAddr = socket?.handshake?.address;
+    const forwarded = socket?.handshake?.headers?.['x-forwarded-for'];
+
+    if (forwarded && isProxyAddress(remoteAddr)) {
+        const firstIp = String(forwarded).split(',')[0].trim();
+        if (firstIp) return firstIp;
+    }
+    return remoteAddr;
+}
+
+function getOverallIpConnectionCounts(io) {
+    const ipCounts = new Map();
+    io.of('/').sockets.forEach((socket) => {
+        const ip = getSocketIp(socket);
+        if (ip) {
+            ipCounts.set(ip, (ipCounts.get(ip) || 0) + 1);
+        }
+    });
+    return ipCounts;
+}
 
 function clientBlocked(io, currentSocket) {
-    let ipCounts = getOverallIpConnectionCounts(io);
-    let currentIp = getSocketIp(currentSocket);
+    const ipCounts = getOverallIpConnectionCounts(io);
+    const currentIp = getSocketIp(currentSocket);
 
-    if (typeof currentIp !== 'string') {
+    if (typeof currentIp !== 'string' || !currentIp) {
         console.info('LIMITER: Failed to retrieve socket IP.');
         return false;
     }
 
-    let currentIpConnections = ipCounts[currentIp] || 0;
-    let currentIpRequests = ipRequestCounts[currentIp] || 0;
-
-    ipRequestCounts[currentIp] = currentIpRequests + 1;
+    const currentIpConnections = ipCounts.get(currentIp) || 0;
+    const currentIpRequests = ipRequestCounts.get(currentIp) || 0;
+    ipRequestCounts.set(currentIp, currentIpRequests + 1);
 
     if (currentIpConnections > maxIpConnections) {
         console.info(`LIMITER: Max connection count of ${maxIpConnections} exceeded for client ${currentIp}`);
         return true;
     }
 
-    if (currentIpRequests > maxIpRequestsPerMinute) {
+    if (currentIpRequests >= maxIpRequestsPerMinute) {
         console.info(`LIMITER: Max request count of ${maxIpRequestsPerMinute} exceeded for client ${currentIp}`);
         return true;
     }
@@ -34,29 +70,7 @@ function clientBlocked(io, currentSocket) {
     return false;
 }
 
-function getOverallIpConnectionCounts(io) {
-    let ipCounts = {};
-
-    io.of('/').sockets.forEach(socket => {
-        let ip = getSocketIp(socket);
-        if (!ipCounts[ip]) {
-            ipCounts[ip] = 1;
-        } else {
-            ipCounts[ip] += 1;
-        }
-    })
-
-    return ipCounts;
-}
-
-function getSocketIp(socket) {
-    if (['::1', '::ffff:127.0.0.1'].includes(socket.handshake.address)) {
-        return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
-    } else {
-        return socket.handshake.address;
-    }
-}
-
 module.exports = {
-    clientBlocked
-}
+    clientBlocked,
+    getSocketIp
+};
