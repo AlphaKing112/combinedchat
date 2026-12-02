@@ -47,6 +47,65 @@ function createProxyRouter() {
     let activeAssetDir = 'https://streamelements.com/assets/dashboard/';
     let currentStreamElementsToken = process.env.STREAMELEMENTS_JWT_TOKEN || '';
 
+    const OAUTH_PROVIDER_PATTERNS = [
+        'accounts.google.com',
+        'appleid.apple.com',
+        'id.twitch.tv',
+        'id.kick.com',
+        'oauth.kick.com',
+        'id.streamelements.com',
+        'auth.streamelements.com',
+        'api.streamelements.com/kappa/v2/channels/login',
+        'discord.com/oauth2',
+        'discord.com/api/oauth2',
+        'login.microsoftonline.com',
+        'login.live.com',
+        'facebook.com/dialog/oauth',
+        'steamcommunity.com/openid',
+        'accounts.spotify.com',
+        'github.com/login/oauth',
+        'api.twitter.com/oauth',
+        'twitter.com/i/oauth',
+        'x.com/i/oauth',
+        'auth0.com/authorize',
+        'auth0.com/u/login',
+        'streamlabs.com/api/v5/login',
+        'streamlabs.com/slobs/login'
+    ];
+
+    function safeLogUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return '(empty)';
+        try {
+            const p = new URL(rawUrl);
+            // Omit query strings/fragments so tokens, OAuth codes, and secrets never appear in logs
+            return `${p.origin}${p.pathname}`;
+        } catch (e) {
+            return String(rawUrl).slice(0, 120);
+        }
+    }
+
+    function isOAuthProviderUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return false;
+        const lower = rawUrl.toLowerCase();
+        return OAUTH_PROVIDER_PATTERNS.some(p => lower.includes(p));
+    }
+
+    function cleanOAuthReturnParams(rawUrl, localOrigin, remoteOrigin) {
+        try {
+            const parsed = new URL(rawUrl);
+            const returnKeys = ['return', 'return_url', 'returnTo', 'next', 'continue', 'redirect', 'redirect_to'];
+            for (const key of returnKeys) {
+                const val = parsed.searchParams.get(key);
+                if (val && localOrigin && remoteOrigin && val.startsWith(localOrigin)) {
+                    parsed.searchParams.set(key, remoteOrigin + val.slice(localOrigin.length));
+                }
+            }
+            return parsed.href;
+        } catch (e) {
+            return rawUrl;
+        }
+    }
+
     const SE_SPA_PREFIXES = [
         '/dashboard',
         '/activity-feed',
@@ -257,6 +316,7 @@ function createProxyRouter() {
         for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
             const check = await validateExternalUrl(currentUrl);
             if (!check.ok) {
+                console.warn(`[Proxy] Blocked URL (hop ${hop}): ${safeLogUrl(currentUrl)} — ${check.error}`);
                 const err = new Error(check.error);
                 err.statusCode = 403;
                 throw err;
@@ -327,9 +387,13 @@ function createProxyRouter() {
                         status = scraped.statusCode;
                         resHeaders = scraped.headers || {};
                         resData = Buffer.isBuffer(scraped.body) ? scraped.body : Buffer.from(scraped.body || '');
+                    } else if (isDocument) {
+                        console.warn(`[Proxy] WAF fallback still returned HTTP ${scraped.statusCode || 'unknown'} for ${safeLogUrl(currentUrl)}`);
                     }
                 } catch (e) {
-                    // Keep original axios response if got-scraping fails
+                    if (isDocument) {
+                        console.warn(`[Proxy] WAF fallback failed for ${safeLogUrl(currentUrl)}: ${e.message}`);
+                    }
                 }
             }
 
@@ -383,6 +447,7 @@ function createProxyRouter() {
         const targetUrl = validation.url;
         let headers = {};
         let finalUrl = targetUrl;
+        let statusCode = 200;
 
         try {
             const headResp = await axios.head(targetUrl, {
@@ -391,12 +456,13 @@ function createProxyRouter() {
                 maxRedirects: 5,
                 validateStatus: () => true
             });
+            statusCode = headResp.status;
             headers = headResp.headers || {};
             if (headResp.request?.res?.responseUrl) {
                 finalUrl = headResp.request.res.responseUrl;
             }
-            // Some servers return 405 on HEAD without security headers; fallback to aborted GET
-            if (headResp.status === 405 || headResp.status === 403) {
+            // Some servers return 405/403 on HEAD without security headers; fallback to aborted GET
+            if (headResp.status === 405 || headResp.status === 403 || headResp.status === 503) {
                 throw new Error('HEAD not informative');
             }
         } catch (e) {
@@ -408,6 +474,7 @@ function createProxyRouter() {
                     responseType: 'stream',
                     validateStatus: () => true
                 });
+                statusCode = getResp.status;
                 headers = getResp.headers || {};
                 if (getResp.request?.res?.responseUrl) {
                     finalUrl = getResp.request.res.responseUrl;
@@ -416,9 +483,18 @@ function createProxyRouter() {
                     getResp.data.destroy();
                 }
             } catch (e2) {
+                console.warn(`[Proxy] resolve-embed probe failed for ${safeLogUrl(targetUrl)}: ${e2.message}`);
                 // If unreachable via quick header check, default to proxy so WAF fallback can handle it
                 return res.json({ directAllowed: false, finalUrl });
             }
+        }
+
+        // WAF/blocked responses (403/503/etc.) often omit X-Frame-Options; route through proxy instead
+        if (statusCode >= 400 || isOAuthProviderUrl(finalUrl)) {
+            if (statusCode >= 400) {
+                console.warn(`[Proxy] resolve-embed HTTP ${statusCode} for ${safeLogUrl(finalUrl)} — routing via proxy`);
+            }
+            return res.json({ directAllowed: false, finalUrl });
         }
 
         const xfo = String(headers['x-frame-options'] || '').toLowerCase();
@@ -451,6 +527,15 @@ function createProxyRouter() {
         return res.json({ ok: true });
     });
 
+    // === Client-side Split View error & auth-block logger (redacts query strings/tokens) ===
+    router.post('/api/proxy-log', requireSameOrigin, (req, res) => {
+        const { event, url, detail } = req.body || {};
+        const safeEvent = String(event || 'unknown').replace(/[\r\n]/g, '').slice(0, 40);
+        const safeDetail = String(detail || '').replace(/[\r\n]/g, '').slice(0, 160);
+        console.warn(`[Proxy][Client] ${safeEvent}: ${safeLogUrl(url)}${safeDetail ? ' — ' + safeDetail : ''}`);
+        return res.status(204).end();
+    });
+
     // === Root-relative /assets/* proxy for SPAs ===
     router.get('/assets/*', async (req, res) => {
         const { jar } = getOrCreateSessionJar(req, res);
@@ -473,15 +558,56 @@ function createProxyRouter() {
             res.removeHeader('Content-Security-Policy');
             return res.status(result.status).send(result.data);
         } catch (e) {
+            console.warn(`[Proxy] /assets fetch failed for ${safeLogUrl(validation.url)}: ${e.message}`);
             return res.status(404).send('Not Found');
         }
     });
+
+    function sendOAuthCompanionCard(res, rawAuthUrl, localOrigin, prevOrigin) {
+        const cleanAuthUrl = cleanOAuthReturnParams(rawAuthUrl, localOrigin, prevOrigin);
+        let providerHost = '';
+        try { providerHost = new URL(cleanAuthUrl).hostname; } catch (e) {}
+        console.warn(`[Proxy] OAuth iframe sign-in intercepted for ${safeLogUrl(cleanAuthUrl)} (from ${safeLogUrl(prevOrigin)})`);
+        const safeAuthUrl = escapeHtml(cleanAuthUrl);
+        const safeHost = escapeHtml(providerHost || 'This website');
+        res.removeHeader('X-Frame-Options');
+        res.removeHeader('Content-Security-Policy');
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(`
+            <!DOCTYPE html>
+            <html>
+            <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#12131a;color:#e3e5eb;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;box-sizing:border-box;">
+                <div style="font-size:2.6rem;margin-bottom:10px;">🔐</div>
+                <h2 style="margin:0 0 8px 0;font-size:1.3rem;color:#ffffff;">Sign In Requires a Separate Window</h2>
+                <p style="color:#9aa1b8;max-width:460px;line-height:1.5;margin:0 0 22px 0;font-size:0.94rem;">
+                    <strong>${safeHost}</strong> blocks embedded iframe sign-ins for account security (OAuth/SSO &amp; anti-phishing protection). Open it in a side-by-side companion window to sign in normally with your browser session.
+                </p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+                    <a href="${safeAuthUrl}" target="_blank" rel="noopener noreferrer" style="background:linear-gradient(90deg,#58a6ff,#9146FF);color:#fff;text-decoration:none;padding:10px 22px;border-radius:8px;font-weight:600;font-size:0.94rem;box-shadow:0 4px 14px rgba(88,166,255,0.3);">Open Sign-In in Companion Window ↗</a>
+                    <button onclick="history.back()" style="background:#252838;color:#d0d4e4;border:1px solid #383c54;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.94rem;">← Back</button>
+                </div>
+                <script>
+                    try {
+                        if (window.parent && window.parent !== window) {
+                            window.parent.postMessage({
+                                type: 'cc-proxy-auth-required',
+                                url: ${JSON.stringify(cleanAuthUrl)},
+                                providerHost: ${JSON.stringify(providerHost)}
+                            }, '*');
+                        }
+                    } catch (e) {}
+                </script>
+            </body>
+            </html>
+        `);
+    }
 
     // === Universal Session-Aware Un-Framing Proxy ===
     const handleUnframeProxy = async (req, res) => {
         const rawTargetUrl = req.query.url || (req.body && req.body.url);
         const validation = await validateExternalUrl(rawTargetUrl);
         if (!validation.ok) {
+            console.warn(`[Proxy] Rejected unframe-proxy request (${safeLogUrl(rawTargetUrl)}): ${validation.error}`);
             return res.status(validation.error === 'Missing URL' ? 400 : 403).send(validation.error);
         }
 
@@ -493,6 +619,11 @@ function createProxyRouter() {
         const localUnframePrefix = `${localOrigin}/api/unframe-proxy?url=`;
 
         try {
+            if (isOAuthProviderUrl(validation.url)) {
+                const { targetOrigin: prevOrigin } = resolveSessionTarget(req, jar);
+                return sendOAuthCompanionCard(res, validation.url, localOrigin, prevOrigin);
+            }
+
             const result = await fetchWithSessionJar({
                 jar,
                 req,
@@ -506,6 +637,11 @@ function createProxyRouter() {
             const finalUrl = result.finalUrl;
             const parsedFinal = new URL(finalUrl);
             const contentType = String(result.headers['content-type'] || '');
+
+            if (isOAuthProviderUrl(finalUrl)) {
+                const { targetOrigin: prevOrigin } = resolveSessionTarget(req, jar);
+                return sendOAuthCompanionCard(res, finalUrl, localOrigin, prevOrigin);
+            }
 
             if (!contentType.includes('text/html')) {
                 const ct = inferContentType(parsedFinal.pathname, contentType);
@@ -832,21 +968,73 @@ function createProxyRouter() {
                             } catch (err) {}
                         }, true);
 
-                        // 9. OAuth / external popup detection
+                        // 9. OAuth / external popup detection & Navigation API interception
+                        const OAUTH_PATTERNS = ${JSON.stringify(OAUTH_PROVIDER_PATTERNS)};
                         function isExternalOAuth(u) {
                             if (!u) return false;
-                            const s = u.toLowerCase();
-                            return s.includes('accounts.google.com') ||
-                                s.includes('appleid.apple.com') ||
-                                s.includes('id.twitch.tv') ||
-                                s.includes('discord.com/oauth2') ||
-                                s.includes('discord.com/api/oauth2') ||
-                                s.includes('login.microsoftonline.com') ||
-                                s.includes('facebook.com/dialog/oauth') ||
-                                s.includes('steamcommunity.com/openid') ||
-                                s.includes('auth.streamelements.com') ||
-                                s.includes('api.streamelements.com/kappa/v2/channels/login');
+                            const s = String(u).toLowerCase();
+                            return OAUTH_PATTERNS.some(p => s.includes(p));
                         }
+
+                        function cleanOAuthUrl(rawUrl) {
+                            try {
+                                const parsed = new URL(rawUrl);
+                                const returnKeys = ['return', 'return_url', 'returnTo', 'next', 'continue', 'redirect', 'redirect_to'];
+                                for (const k of returnKeys) {
+                                    const v = parsed.searchParams.get(k);
+                                    if (v && v.startsWith(LOCAL_ORIGIN)) {
+                                        parsed.searchParams.set(k, REMOTE_ORIGIN + v.slice(LOCAL_ORIGIN.length));
+                                    }
+                                }
+                                return parsed.href;
+                            } catch (e) {
+                                return rawUrl;
+                            }
+                        }
+
+                        function requestParentAuthHelper(rawUrl) {
+                            const cleanUrl = cleanOAuthUrl(rawUrl);
+                            let providerHost = '';
+                            try { providerHost = new URL(cleanUrl).hostname; } catch (e) {}
+                            if (_realParent && _realParent !== window) {
+                                _realParent.postMessage({
+                                    type: 'cc-proxy-auth-required',
+                                    url: cleanUrl,
+                                    siteUrl: CURRENT_URL,
+                                    providerHost
+                                }, '*');
+                                return true;
+                            }
+                            return false;
+                        }
+
+                        // Intercept JS-initiated cross-origin navigations (window.location.href = "https://...")
+                        // BEFORE Chrome navigates directly to an X-Frame-Options: DENY page ("refused to connect")!
+                        try {
+                            if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+                                window.navigation.addEventListener('navigate', function(e) {
+                                    try {
+                                        if (!e || !e.cancelable || !e.destination || !e.destination.url) return;
+                                        const destUrl = e.destination.url;
+                                        if (destUrl.startsWith('about:') || destUrl.startsWith('javascript:') || destUrl.startsWith('blob:')) return;
+                                        const parsedDest = new URL(destUrl);
+                                        if (parsedDest.origin === LOCAL_ORIGIN) return;
+
+                                        // Cancel direct cross-origin escape so Chrome never shows "<domain> refused to connect"
+                                        e.preventDefault();
+                                        if (isExternalOAuth(destUrl)) {
+                                            if (!requestParentAuthHelper(destUrl)) {
+                                                window.open(cleanOAuthUrl(destUrl), '_blank', 'noopener,noreferrer');
+                                            }
+                                        } else {
+                                            setTimeout(() => {
+                                                window.location.href = LOCAL_UNFRAME_PREFIX + encodeURIComponent(destUrl);
+                                            }, 0);
+                                        }
+                                    } catch (err) {}
+                                });
+                            }
+                        } catch (e) {}
 
                         try {
                             const _origOpen = window.open;
@@ -856,11 +1044,8 @@ function createProxyRouter() {
                                         const abs = resolveRemoteUrl(String(url));
                                         if (abs && /^https?:\/\//i.test(abs) && !abs.startsWith(LOCAL_ORIGIN)) {
                                             if (isExternalOAuth(abs)) {
-                                                if (_realParent && _realParent !== window) {
-                                                    _realParent.postMessage({ type: 'cc-proxy-popup', url: abs }, '*');
-                                                    return null;
-                                                }
-                                                return _origOpen.call(window, abs, '_blank', 'noopener,noreferrer');
+                                                if (requestParentAuthHelper(abs)) return null;
+                                                return _origOpen.call(window, cleanOAuthUrl(abs), '_blank', 'noopener,noreferrer');
                                             }
                                             // Open regular target=_blank / window.open links inside the split view
                                             window.location.href = LOCAL_UNFRAME_PREFIX + encodeURIComponent(abs);
@@ -888,10 +1073,8 @@ function createProxyRouter() {
 
                                 if (isExternalOAuth(remoteUrl)) {
                                     e.preventDefault();
-                                    if (_realParent && _realParent !== window) {
-                                        _realParent.postMessage({ type: 'cc-proxy-popup', url: remoteUrl }, '*');
-                                    } else {
-                                        window.open(remoteUrl, '_blank', 'noopener,noreferrer');
+                                    if (!requestParentAuthHelper(remoteUrl)) {
+                                        window.open(cleanOAuthUrl(remoteUrl), '_blank', 'noopener,noreferrer');
                                     }
                                     return;
                                 }
@@ -1024,6 +1207,10 @@ function createProxyRouter() {
 
             html = $.html();
 
+            if (result.status >= 400) {
+                console.warn(`[Proxy] Upstream returned HTTP ${result.status} for ${req.method} ${safeLogUrl(finalUrl)}`);
+            }
+
             res.removeHeader('X-Frame-Options');
             res.removeHeader('Content-Security-Policy');
             res.removeHeader('Cross-Origin-Opener-Policy');
@@ -1031,6 +1218,7 @@ function createProxyRouter() {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             return res.status(result.status).send(html);
         } catch (e) {
+            console.error(`[Proxy] Unframe proxy error for ${req.method} ${safeLogUrl(validation.url)}:`, e.message);
             const safeUrl = escapeHtml(validation.url);
             return res.status(e.statusCode || 502).send(`
                 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; text-align: center; background: #12131a; color: #e3e5eb; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box;">
@@ -1126,6 +1314,10 @@ function createProxyRouter() {
                 payload = Buffer.from(rewrittenCss, 'utf8');
             }
 
+            if (result.status >= 500) {
+                console.warn(`[Proxy] Asset upstream HTTP ${result.status} for ${req.method} ${safeLogUrl(result.finalUrl)}`);
+            }
+
             res.setHeader('Content-Type', ct);
             res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
             res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -1133,6 +1325,7 @@ function createProxyRouter() {
             res.removeHeader('Content-Security-Policy');
             return res.status(result.status).send(payload);
         } catch (e) {
+            console.warn(`[Proxy] Asset proxy error for ${req.method} ${safeLogUrl(validation.url)}: ${e.message}`);
             return res.status(e.statusCode || 502).send('Proxy Asset Error: ' + e.message);
         }
     });

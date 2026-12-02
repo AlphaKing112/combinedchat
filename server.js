@@ -64,6 +64,14 @@ app.use(createTwitchRouter(io));
 app.use(createKickRouter(io));
 app.use(proxyRouter);
 
+// Global Express error handler so unexpected route exceptions always appear cleanly in server logs
+app.use((err, req, res, _next) => {
+    console.error(`[Server] Unhandled error on ${req.method} ${req.path}:`, err.message);
+    if (!res.headersSent) {
+        res.status(err.statusCode || 500).json({ error: 'Internal Server Error', message: err.message });
+    }
+});
+
 // Initialize poll manager and shared Socket.IO channel rooms
 const pollManager = new PollManager(io);
 const cleanupAllRooms = registerChatSockets(io, pollManager);

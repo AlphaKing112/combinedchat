@@ -205,6 +205,92 @@ function setTabLoading(tabId, isLoading) {
     if (bar) bar.classList.toggle('active', !!isLoading);
 }
 
+function reportProxyEvent(event, url, detail) {
+    try {
+        const payload = JSON.stringify({ event, url: url || '', detail: detail || '' });
+        if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/proxy-log', new Blob([payload], { type: 'application/json' }));
+        } else {
+            fetch('/api/proxy-log', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: payload,
+                keepalive: true
+            }).catch(() => {});
+        }
+    } catch (e) {}
+}
+
+window.dismissTabAuthBanner = function (tabId) {
+    const banner = document.getElementById(`frame_auth_banner_${tabId}`);
+    if (banner) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+    }
+};
+
+window.connectStreamElementsJwtFromBanner = async function (tabId) {
+    const input = document.getElementById(`se_jwt_banner_input_${tabId}`);
+    const token = input ? input.value.trim() : '';
+    if (!token) {
+        showNotification('Paste your StreamElements JWT token first.', 'warning');
+        if (input) input.focus();
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/streamelements-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+        });
+        if (!res.ok) throw new Error('Failed to save token');
+        try { localStorage.setItem('se_jwt_token', token); } catch (e) {}
+        window.dismissTabAuthBanner(tabId);
+        showNotification('StreamElements token saved — reloading dashboard...', 'success');
+        const tab = customTabs.find(t => t.id === tabId);
+        if (tab) {
+            tab.url = 'https://streamelements.com/dashboard';
+            updateTabChrome(tab, 'StreamElements');
+            window.reloadTabFrame(tabId);
+        }
+    } catch (e) {
+        showNotification('Could not save StreamElements token.', 'error');
+    }
+};
+
+function showTabAuthBanner(tab, authUrl, providerHost) {
+    const banner = document.getElementById(`frame_auth_banner_${tab.id}`);
+    if (!banner) return;
+
+    const safeId = escapeHtml(tab.id);
+    const safeHost = escapeHtml(providerHost || deriveTabTitle(authUrl || tab.url));
+    const targetAuthUrl = authUrl || tab.url;
+    const isSe = isStreamElementsTabUrl(tab.url) || String(providerHost || '').toLowerCase().includes('streamelements.com');
+
+    banner.innerHTML = `
+        <div class="frame-auth-banner-row">
+            <span class="frame-auth-banner-text">
+                🔐 <strong>${safeHost}</strong> blocks sign-in inside embedded frames for account security.
+            </span>
+            <div class="frame-auth-banner-actions">
+                <button class="frame-auth-primary-btn" id="frame_auth_open_${safeId}">↗ Sign In in Companion Window</button>
+                <button class="frame-auth-close-btn" onclick="dismissTabAuthBanner('${safeId}')" title="Dismiss">✕</button>
+            </div>
+        </div>
+        ${isSe ? `
+        <div class="frame-auth-se-row">
+            <input type="password" id="se_jwt_banner_input_${safeId}" class="frame-auth-jwt-input" placeholder="Or paste StreamElements JWT Token (Profile → Show secrets → JWT Token)" onkeydown="if(event.key==='Enter'){event.preventDefault();connectStreamElementsJwtFromBanner('${safeId}');}">
+            <button class="frame-auth-secondary-btn" onclick="connectStreamElementsJwtFromBanner('${safeId}')">🔑 Connect</button>
+        </div>` : ''}
+    `;
+    const openBtn = document.getElementById(`frame_auth_open_${tab.id}`);
+    if (openBtn) {
+        openBtn.addEventListener('click', () => window.openTabExternal(tab.id, targetAuthUrl));
+    }
+    banner.style.display = 'flex';
+}
+
 function pushTabHistory(tabId, url) {
     if (!url) return;
     if (!tabHistoryStacks[tabId]) {
@@ -251,6 +337,7 @@ async function resolveAndLoadTab(tab, recordHistory = true) {
     const iframe = document.getElementById(`frame_${tab.id}`);
     if (!iframe) return;
 
+    window.dismissTabAuthBanner(tab.id);
     setTabLoading(tab.id, true);
     if (recordHistory) pushTabHistory(tab.id, tab.url);
 
@@ -361,6 +448,7 @@ window.reloadTabFrame = function (tabId) {
     const tab = customTabs.find(t => t.id === tabId);
     const iframe = document.getElementById(`frame_${tabId}`);
     if (iframe && tab) {
+        window.dismissTabAuthBanner(tabId);
         setTabLoading(tabId, true);
         iframe.src = 'about:blank';
         setTimeout(() => { iframe.src = getEmbedSource(tab); }, 60);
@@ -375,6 +463,7 @@ window.handleTabFrameError = function (tabId) {
     const tab = customTabs.find(t => t.id === tabId);
     if (!tab) return;
     setTabLoading(tabId, false);
+    reportProxyEvent('iframe_load_error', tab.url, tab.useProxy ? 'proxied frame error' : 'direct frame blocked — switching to proxy');
     if (!tab.useProxy) {
         tab.useProxy = true;
         saveCustomTabsToStorage();
@@ -489,6 +578,9 @@ window.openTabExternal = function (tabId, url) {
     }
 
     if (externalTabWindows[tabId] && !externalTabWindows[tabId].closed) {
+        if (url && url.trim()) {
+            try { externalTabWindows[tabId].location.href = targetUrl; } catch (e) {}
+        }
         externalTabWindows[tabId].focus();
         return;
     }
@@ -553,6 +645,7 @@ function renderTabs() {
 
                     <div class="custom-web-frame-wrapper" id="frame_wrapper_${safeId}">
                         <div class="frame-loading-bar" id="frame_loading_${safeId}"></div>
+                        <div class="frame-auth-banner" id="frame_auth_banner_${safeId}" style="display: none;"></div>
                         <iframe
                             id="frame_${safeId}"
                             class="custom-web-frame"
@@ -613,6 +706,19 @@ function setupProxyMessageBridge() {
             updateTabChrome(matchedTab, data.title || deriveTabTitle(data.url));
             saveCustomTabsToStorage();
             setTabLoading(matchedTab.id, false);
+        } else if (data.type === 'cc-proxy-auth-required' && data.url && /^https?:\/\//i.test(data.url)) {
+            const cleanSite = String(data.siteUrl || '').split('?')[0].split('#')[0];
+            reportProxyEvent('oauth_redirect_blocked', data.url, `provider=${data.providerHost || 'unknown'}${cleanSite ? ' from=' + cleanSite : ''}`);
+            const matchedTab = customTabs.find((t) => {
+                const frame = document.getElementById(`frame_${t.id}`);
+                return frame && frame.contentWindow === event.source;
+            });
+            if (matchedTab) {
+                setTabLoading(matchedTab.id, false);
+                showTabAuthBanner(matchedTab, data.url, data.providerHost || '');
+            } else {
+                window.open(data.url, '_blank', 'noopener,noreferrer');
+            }
         } else if (data.type === 'cc-proxy-popup' && data.url && /^https?:\/\//i.test(data.url)) {
             const width = 520;
             const height = 700;
