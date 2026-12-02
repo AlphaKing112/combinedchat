@@ -39,6 +39,14 @@ app.use(compression());
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
 app.all('/cdn-cgi/*', (_req, res) => res.status(204).end());
 
+// Support JSON and URL-encoded bodies
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Initialize proxy router and prevent Split View iframes from loading CombinedChat on "/" redirects
+const proxyRouter = createProxyRouter();
+app.use(proxyRouter.iframeGuard);
+
 // Serve static frontend files
 app.use(express.static('public', {
     maxAge: '1h',
@@ -51,14 +59,10 @@ app.use(express.static('public', {
     }
 }));
 
-// Support JSON and URL-encoded bodies
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Mount modular route handlers
-app.use(createProxyRouter());
+// Mount modular route handlers (proxyRouter last so its iframe SPA fallback never shadows API routes)
 app.use(createTwitchRouter(io));
 app.use(createKickRouter(io));
+app.use(proxyRouter);
 
 // Initialize poll manager and shared Socket.IO channel rooms
 const pollManager = new PollManager(io);

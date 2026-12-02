@@ -3,6 +3,25 @@
    ========================================================================== */
 
 $(document).ready(() => {
+    // Prevent recursive initialization if index.html is ever framed inside CombinedChat's own Split View
+    if (!isObsOverlayPage() && window.self !== window.top) {
+        let isNestedInsideSelf = false;
+        try {
+            isNestedInsideSelf =
+                window.top.location.origin === window.location.origin &&
+                Boolean(window.top.document.getElementById('browserTabBarContainer'));
+        } catch (e) {}
+
+        if (isNestedInsideSelf) {
+            document.body.innerHTML =
+                '<div style="font-family:sans-serif;background:#12131a;color:#e3e5eb;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;">' +
+                '<h2 style="margin:0 0 8px 0;">Embedded Navigation Redirected</h2>' +
+                '<p style="color:#8c92a6;max-width:420px;margin:0;">This page tried to redirect back to the root URL. Use the address bar above or click Popout to continue in a companion window.</p>' +
+                '</div>';
+            return;
+        }
+    }
+
     // 1. Initialize chat container scrolling, hover-pause, delegated triggers & Escape key
     if (typeof window.initChatContainerHandlers === 'function') {
         window.initChatContainerHandlers();

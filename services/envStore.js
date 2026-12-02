@@ -4,6 +4,15 @@ const path = require('path');
 const ENV_PATH = path.join(__dirname, '..', '.env');
 
 let writeQueue = Promise.resolve();
+let envDiskPersistDisabled = false;
+
+function isEphemeralCloudEnv() {
+    return (
+        process.env.RENDER === 'true' ||
+        process.env.VERCEL === '1' ||
+        process.env.ENV_PERSIST === 'false'
+    );
+}
 
 function sanitizeEnvValue(val) {
     if (val === null || val === undefined) return '';
@@ -13,8 +22,8 @@ function sanitizeEnvValue(val) {
 
 /**
  * Safely updates one or more keys in both process.env and .env asynchronously.
- * Operations are serialized to prevent concurrent file corruption, and errors
- * on read-only filesystems are caught gracefully.
+ * Operations are serialized to prevent concurrent file corruption, and disk writes
+ * are skipped cleanly on ephemeral/read-only cloud environments like Render.
  */
 function updateEnvVars(updates) {
     const cleanUpdates = {};
@@ -25,7 +34,7 @@ function updateEnvVars(updates) {
         process.env[key] = cleanVal;
     }
 
-    if (Object.keys(cleanUpdates).length === 0) {
+    if (Object.keys(cleanUpdates).length === 0 || envDiskPersistDisabled || isEphemeralCloudEnv()) {
         return Promise.resolve();
     }
 
@@ -59,6 +68,9 @@ function updateEnvVars(updates) {
             await fs.promises.writeFile(ENV_PATH, nextLines.join('\n').replace(/\n+$/, '\n'), 'utf8');
         })
         .catch((err) => {
+            if (err && (err.code === 'EACCES' || err.code === 'EROFS' || err.code === 'EPERM')) {
+                envDiskPersistDisabled = true;
+            }
             console.warn('[EnvStore] Could not persist .env update:', err.message);
         });
 

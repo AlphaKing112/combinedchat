@@ -360,11 +360,15 @@ function registerChatSockets(io, pollManager) {
                 fetchKickChannelSubBadges(channelSlug).catch(() => {});
 
                 let resolvedChatroomId = providedChatroomId || null;
-                if (!resolvedChatroomId) {
-                    try {
-                        const channelData = await fetchKickChannelData(channelSlug);
-                        resolvedChatroomId = channelData?.chatroom?.id || channelData?.chatroom_id || channelData?.id || null;
-                    } catch (e) {
+                let resolvedChannelId = null;
+                try {
+                    const channelData = await fetchKickChannelData(channelSlug);
+                    if (!resolvedChatroomId) {
+                        resolvedChatroomId = channelData?.chatroom?.id || channelData?.chatroom_id || null;
+                    }
+                    resolvedChannelId = channelData?.id || null;
+                } catch (e) {
+                    if (!resolvedChatroomId) {
                         console.log(`[Kick] Channel API lookup failed for ${channelSlug}:`, e.message);
                     }
                 }
@@ -377,7 +381,7 @@ function registerChatSockets(io, pollManager) {
                     return;
                 }
 
-                const client = new KickChatFallback(channelSlug, resolvedChatroomId);
+                const client = new KickChatFallback(channelSlug, resolvedChatroomId, resolvedChannelId);
                 room.client = client;
 
                 // Attach all event listeners BEFORE connecting

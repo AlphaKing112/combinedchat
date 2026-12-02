@@ -284,6 +284,17 @@ async function resolveAndLoadTab(tab, recordHistory = true) {
     iframe.src = getEmbedSource(tab);
 }
 
+function isSelfCombinedChatUrl(url) {
+    try {
+        const parsed = new URL(url, window.location.origin);
+        if (parsed.origin !== window.location.origin) return false;
+        const p = parsed.pathname.toLowerCase();
+        return p === '/' || p === '/index.html' || p.startsWith('/api/unframe-proxy');
+    } catch (e) {
+        return false;
+    }
+}
+
 window.saveNewTab = function () {
     const rawUrl = ($('#newTabUrl').val() || '').trim();
     if (!rawUrl) {
@@ -293,6 +304,11 @@ window.saveNewTab = function () {
     }
 
     const url = formatTabUrl(rawUrl);
+    if (isSelfCombinedChatUrl(url)) {
+        showNotification('Enter an external website URL rather than Combined Chat Reader itself.', 'warning');
+        $('#newTabUrl').focus();
+        return;
+    }
     const title = deriveTabTitle(url);
     const tabId = 'custom_tab_' + Date.now();
     const newTab = { id: tabId, title, url, rawUrl, useProxy: !isNativeEmbedUrl(url) };
@@ -315,6 +331,11 @@ window.navigateTabUrl = function (tabId) {
     if (!tab) return;
 
     const formatted = formatTabUrl(rawUrl);
+    if (isSelfCombinedChatUrl(formatted)) {
+        showNotification('Enter an external website URL rather than Combined Chat Reader itself.', 'warning');
+        input.value = tab.url;
+        return;
+    }
     tab.rawUrl = rawUrl;
     tab.url = formatted;
     tab.title = deriveTabTitle(formatted);

@@ -47,6 +47,76 @@ function createProxyRouter() {
     let activeAssetDir = 'https://streamelements.com/assets/dashboard/';
     let currentStreamElementsToken = process.env.STREAMELEMENTS_JWT_TOKEN || '';
 
+    const SE_SPA_PREFIXES = [
+        '/dashboard',
+        '/activity-feed',
+        '/login',
+        '/logout',
+        '/account',
+        '/overlays',
+        '/chatstats',
+        '/tip'
+    ];
+
+    function isSameHostUrl(rawUrl, host) {
+        if (!rawUrl || !host) return false;
+        try {
+            return new URL(rawUrl).host.toLowerCase() === String(host).toLowerCase();
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function isStreamElementsRefererPath(pathname) {
+        if (!pathname) return false;
+        return SE_SPA_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(prefix + '/'));
+    }
+
+    function isFromSplitViewIframe(req) {
+        const fetchDest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+        const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+        const referer = String(req.headers.referer || '');
+        const host = req.get('host');
+        const sameHostRef = isSameHostUrl(referer, host);
+
+        let fromProxyReferer = false;
+        if (sameHostRef) {
+            try {
+                const refPath = new URL(referer).pathname;
+                fromProxyReferer =
+                    refPath.startsWith('/api/unframe-proxy') ||
+                    refPath.startsWith('/api/streamelements-proxy') ||
+                    isStreamElementsRefererPath(refPath);
+            } catch (e) {}
+        }
+
+        const sameOriginIframe = fetchDest === 'iframe' && (!fetchSite || fetchSite === 'same-origin' || sameHostRef);
+        return sameOriginIframe || fromProxyReferer;
+    }
+
+    function resolveSessionTarget(req, jar) {
+        let targetOrigin = (jar && jar.lastOrigin) || activeProxyOrigin || 'https://streamelements.com';
+        let assetDir = (jar && jar.lastAssetDir) || activeAssetDir || `${targetOrigin}/assets/dashboard/`;
+        const referer = String(req.headers.referer || '');
+
+        if (referer) {
+            try {
+                const refUrl = new URL(referer);
+                const rawTarget = refUrl.searchParams.get('url');
+                if (rawTarget) {
+                    const parsed = new URL(rawTarget);
+                    targetOrigin = parsed.origin;
+                    assetDir = rawTarget.substring(0, rawTarget.lastIndexOf('/') + 1);
+                } else if (isSameHostUrl(referer, req.get('host')) && isStreamElementsRefererPath(refUrl.pathname)) {
+                    targetOrigin = 'https://streamelements.com';
+                    assetDir = 'https://streamelements.com/assets/dashboard/';
+                }
+            } catch (e) {}
+        }
+
+        return { targetOrigin, assetDir };
+    }
+
     function buildStreamElementsAuthHeaders(token, existingCookie = '') {
         if (!token) return {};
         const cookieParts = [
@@ -383,21 +453,14 @@ function createProxyRouter() {
 
     // === Root-relative /assets/* proxy for SPAs ===
     router.get('/assets/*', async (req, res) => {
-        const referer = req.headers.referer || '';
-        let targetOrigin = activeProxyOrigin || 'https://streamelements.com';
-        if (referer.includes('url=')) {
-            try {
-                const raw = new URL(referer).searchParams.get('url');
-                if (raw) targetOrigin = new URL(raw).origin;
-            } catch (e) {}
-        }
+        const { jar } = getOrCreateSessionJar(req, res);
+        const { targetOrigin } = resolveSessionTarget(req, jar);
 
         const targetUrl = `${targetOrigin}${req.originalUrl}`;
         const validation = await validateExternalUrl(targetUrl);
         if (!validation.ok) return res.status(403).send('Blocked URL');
 
         try {
-            const { jar } = getOrCreateSessionJar(req, res);
             const result = await fetchWithSessionJar({
                 jar,
                 req,
@@ -457,6 +520,8 @@ function createProxyRouter() {
             const isSeTarget = isStreamElementsUrl(finalUrl);
             activeProxyOrigin = origin;
             activeAssetDir = finalUrl.substring(0, finalUrl.lastIndexOf('/') + 1);
+            jar.lastOrigin = origin;
+            jar.lastAssetDir = activeAssetDir;
 
             const $ = cheerio.load(html);
 
@@ -505,19 +570,56 @@ function createProxyRouter() {
                             } catch (e) {}
                         }
 
+                        function isOwnProxyPath(u) {
+                            if (!u || typeof u !== 'string') return false;
+                            return u.startsWith(LOCAL_ORIGIN + '/api/proxy-') ||
+                                u.startsWith(LOCAL_ORIGIN + '/api/unframe-proxy') ||
+                                u.startsWith(LOCAL_ORIGIN + '/api/streamelements-proxy') ||
+                                u.startsWith('/api/proxy-') ||
+                                u.startsWith('/api/unframe-proxy') ||
+                                u.startsWith('/api/streamelements-proxy');
+                        }
+
+                        function unwrapProxyUrl(u) {
+                            if (!u || typeof u !== 'string') return '';
+                            const s = u.trim();
+                            if (isOwnProxyPath(s)) {
+                                try {
+                                    const parsed = new URL(s, LOCAL_ORIGIN);
+                                    const inner = parsed.searchParams.get('url');
+                                    if (inner) return inner;
+                                } catch (e) {}
+                            }
+                            return s;
+                        }
+
+                        function resolveRemoteUrl(u) {
+                            const unwrapped = unwrapProxyUrl(u);
+                            if (!unwrapped) return '';
+                            try {
+                                const parsed = new URL(unwrapped, CURRENT_URL);
+                                if (parsed.origin === LOCAL_ORIGIN && !isOwnProxyPath(parsed.pathname)) {
+                                    return REMOTE_ORIGIN + parsed.pathname + parsed.search + parsed.hash;
+                                }
+                                return parsed.href;
+                            } catch (e) {
+                                return unwrapped;
+                            }
+                        }
+
                         function shouldSkipRewrite(u) {
                             if (!u || typeof u !== 'string') return true;
                             const s = u.trim();
                             return !s || s.startsWith('data:') || s.startsWith('blob:') || s.startsWith('javascript:') ||
                                 s.startsWith('about:') || s.startsWith('#') || s.startsWith('mailto:') || s.startsWith('tel:') ||
-                                s.startsWith(LOCAL_ORIGIN) || s.startsWith('/api/proxy-') || s.startsWith('/api/unframe-proxy');
+                                isOwnProxyPath(s);
                         }
 
                         function toProxyAsset(u) {
                             if (shouldSkipRewrite(u)) return u;
                             try {
-                                const abs = new URL(u, CURRENT_URL).href;
-                                if (abs.startsWith(LOCAL_ORIGIN)) return u;
+                                const abs = resolveRemoteUrl(u);
+                                if (!abs || isOwnProxyPath(abs)) return u;
                                 return LOCAL_PROXY_PREFIX + encodeURIComponent(abs);
                             } catch (e) { return u; }
                         }
@@ -525,8 +627,8 @@ function createProxyRouter() {
                         function toProxyPage(u) {
                             if (shouldSkipRewrite(u)) return u;
                             try {
-                                const abs = new URL(u, CURRENT_URL).href;
-                                if (abs.startsWith(LOCAL_ORIGIN)) return u;
+                                const abs = resolveRemoteUrl(u);
+                                if (!abs || isOwnProxyPath(abs)) return u;
                                 return LOCAL_UNFRAME_PREFIX + encodeURIComponent(abs);
                             } catch (e) { return u; }
                         }
@@ -653,16 +755,25 @@ function createProxyRouter() {
                             }
                         } catch (e) {}
 
-                        // 6. Intercept history.pushState / replaceState so SPAs never throw SecurityError or break URL bar
+                        // 6. Intercept history.pushState / replaceState so SPAs keep their real pathname without SecurityError
                         try {
                             const wrapHistory = (origFn) => function(state, title, url) {
                                 try {
                                     if (url !== undefined && url !== null && String(url) !== '') {
-                                        const resolved = new URL(String(url), CURRENT_URL).href;
-                                        CURRENT_URL = resolved;
-                                        REMOTE_ORIGIN = new URL(resolved).origin;
-                                        notifyParentNav(CURRENT_URL, document.title);
-                                        return origFn.call(this, state, title, LOCAL_UNFRAME_PREFIX + encodeURIComponent(resolved));
+                                        const resolved = resolveRemoteUrl(String(url));
+                                        if (resolved && /^https?:\/\//i.test(resolved)) {
+                                            const parsed = new URL(resolved);
+                                            CURRENT_URL = resolved;
+                                            REMOTE_ORIGIN = parsed.origin;
+                                            notifyParentNav(CURRENT_URL, document.title);
+                                            const collidesWithApp = parsed.pathname.startsWith('/api/') ||
+                                                parsed.pathname.startsWith('/socket.io') ||
+                                                parsed.pathname === '/obs.html';
+                                            const safeLocalUrl = collidesWithApp
+                                                ? LOCAL_UNFRAME_PREFIX + encodeURIComponent(resolved)
+                                                : parsed.pathname + parsed.search + parsed.hash;
+                                            return origFn.call(this, state, title, safeLocalUrl);
+                                        }
                                     }
                                 } catch (err) {}
                                 return origFn.call(this, state, title, url);
@@ -742,17 +853,19 @@ function createProxyRouter() {
                             window.open = function(url, name, specs) {
                                 if (url) {
                                     try {
-                                        const abs = new URL(url, CURRENT_URL).href;
-                                        if (isExternalOAuth(abs)) {
-                                            if (_realParent && _realParent !== window) {
-                                                _realParent.postMessage({ type: 'cc-proxy-popup', url: abs }, '*');
-                                                return null;
+                                        const abs = resolveRemoteUrl(String(url));
+                                        if (abs && /^https?:\/\//i.test(abs) && !abs.startsWith(LOCAL_ORIGIN)) {
+                                            if (isExternalOAuth(abs)) {
+                                                if (_realParent && _realParent !== window) {
+                                                    _realParent.postMessage({ type: 'cc-proxy-popup', url: abs }, '*');
+                                                    return null;
+                                                }
+                                                return _origOpen.call(window, abs, '_blank', 'noopener,noreferrer');
                                             }
-                                            return _origOpen.call(window, abs, '_blank', 'noopener,noreferrer');
+                                            // Open regular target=_blank / window.open links inside the split view
+                                            window.location.href = LOCAL_UNFRAME_PREFIX + encodeURIComponent(abs);
+                                            return window;
                                         }
-                                        // Open regular target=_blank / window.open links inside the split view
-                                        window.location.href = LOCAL_UNFRAME_PREFIX + encodeURIComponent(abs);
-                                        return window;
                                     } catch (err) {}
                                 }
                                 return _origOpen.apply(window, arguments);
@@ -770,20 +883,21 @@ function createProxyRouter() {
                                 const rawHref = el.getAttribute('href');
                                 if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) return;
 
-                                if (isExternalOAuth(rawHref)) {
+                                const remoteUrl = resolveRemoteUrl(rawHref);
+                                if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl) || remoteUrl.startsWith(LOCAL_ORIGIN)) return;
+
+                                if (isExternalOAuth(remoteUrl)) {
                                     e.preventDefault();
-                                    const abs = new URL(rawHref, CURRENT_URL).href;
                                     if (_realParent && _realParent !== window) {
-                                        _realParent.postMessage({ type: 'cc-proxy-popup', url: abs }, '*');
+                                        _realParent.postMessage({ type: 'cc-proxy-popup', url: remoteUrl }, '*');
                                     } else {
-                                        window.open(abs, '_blank', 'noopener,noreferrer');
+                                        window.open(remoteUrl, '_blank', 'noopener,noreferrer');
                                     }
                                     return;
                                 }
 
-                                if (!rawHref.startsWith(LOCAL_ORIGIN) && !rawHref.startsWith('/api/unframe-proxy')) {
-                                    const abs = new URL(rawHref, CURRENT_URL).href;
-                                    el.setAttribute('href', LOCAL_UNFRAME_PREFIX + encodeURIComponent(abs));
+                                if (!isOwnProxyPath(rawHref)) {
+                                    el.setAttribute('href', LOCAL_UNFRAME_PREFIX + encodeURIComponent(remoteUrl));
                                     el.setAttribute('target', '_self');
                                 }
                             } catch (err) {}
@@ -1031,32 +1145,20 @@ function createProxyRouter() {
             return next();
         }
 
+        const { jar } = getOrCreateSessionJar(req, res);
         const referer = req.headers.referer || '';
-        const isFromProxy = referer.includes('/api/unframe-proxy') ||
+        const isFromProxy = isFromSplitViewIframe(req) ||
+            referer.includes('/api/unframe-proxy') ||
             referer.includes('/api/streamelements-proxy') ||
-            referer.includes('/dashboard') ||
-            referer.includes('/activity-feed') ||
-            referer.includes('/login');
+            Boolean(jar && jar.lastOrigin && isSameHostUrl(referer, req.get('host')));
 
         if (!isFromProxy) return next();
 
-        let targetOrigin = activeProxyOrigin || 'https://streamelements.com';
-        let refDir = activeAssetDir || `${targetOrigin}/assets/dashboard/`;
-
-        if (referer.includes('url=')) {
-            try {
-                const originalTarget = new URL(referer).searchParams.get('url');
-                if (originalTarget) {
-                    targetOrigin = new URL(originalTarget).origin;
-                    refDir = originalTarget.substring(0, originalTarget.lastIndexOf('/') + 1);
-                }
-            } catch (e) {}
-        }
+        const { targetOrigin, assetDir: refDir } = resolveSessionTarget(req, jar);
 
         const originCheck = await validateExternalUrl(targetOrigin);
         if (!originCheck.ok) return next();
 
-        const { jar } = getOrCreateSessionJar(req, res);
         const candidates = new Set([
             new URL(safeRel, refDir).href,
             `${targetOrigin}/${safeRel}`,
@@ -1085,6 +1187,43 @@ function createProxyRouter() {
         }
         return next();
     });
+
+    // === Catch-all SPA navigation fallback inside Split View iframes ===
+    router.all('*', (req, res, next) => {
+        if (
+            req.path.startsWith('/api/') ||
+            req.path.startsWith('/socket.io') ||
+            req.path.startsWith('/cdn-cgi/') ||
+            req.path.startsWith('/js/') ||
+            req.path === '/obs.html' ||
+            req.path === '/favicon.ico' ||
+            req.path === '/style.css' ||
+            req.path === '/app.js' ||
+            req.path === '/connection.js'
+        ) {
+            return next();
+        }
+
+        if (!isFromSplitViewIframe(req)) return next();
+
+        const { jar } = getOrCreateSessionJar(req, res);
+        const { targetOrigin } = resolveSessionTarget(req, jar);
+        req.query.url = `${targetOrigin}${req.originalUrl}`;
+        return handleUnframeProxy(req, res);
+    });
+
+    // Mounted BEFORE express.static('public') in server.js so Split View iframes redirecting
+    // to "/" (e.g. StreamElements unauthenticated redirect) never load CombinedChat itself.
+    router.iframeGuard = function iframeGuard(req, res, next) {
+        if ((req.path === '/' || req.path === '/index.html') && isFromSplitViewIframe(req)) {
+            const { jar } = getOrCreateSessionJar(req, res);
+            const { targetOrigin } = resolveSessionTarget(req, jar);
+            const targetPath = req.path === '/index.html' ? '/' : req.originalUrl;
+            req.query.url = `${targetOrigin}${targetPath}`;
+            return handleUnframeProxy(req, res);
+        }
+        return next();
+    };
 
     return router;
 }
