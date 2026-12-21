@@ -35,7 +35,8 @@ const io = new Server(httpServer, {
 // Enable gzip/brotli compression for static assets and JSON responses
 app.use(compression());
 
-// Handle favicon & Cloudflare RUM beacon requests cleanly
+// Handle favicon, health check & Cloudflare RUM beacon requests cleanly
+app.get('/health', (_req, res) => res.status(200).json({ ok: true, uptime: Math.round(process.uptime()) }));
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
 app.all('/cdn-cgi/*', (_req, res) => res.status(204).end());
 

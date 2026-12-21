@@ -1,10 +1,10 @@
 const tmi = require('tmi.js');
-const { TikTokConnectionWrapper, getGlobalConnectionCount } = require('../connectionWrapper');
+const { TikTokConnectionWrapper } = require('../connectionWrapper');
 const KickChatFallback = require('../kick-chat-fallback');
 const { clientBlocked } = require('../limiter');
 const {
     twitchHttp,
-    getUserAuthHeaders,
+    getTwitchAuthHeaders,
     getDefaultTwitchAvatar,
     getCachedTwitchAvatar,
     fetchTwitchAvatar
@@ -373,6 +373,17 @@ function registerChatSockets(io, pollManager) {
                     }
                 }
 
+                // Abort if this socket switched/disconnected while awaiting Kick channel data
+                if (socket.data.kickReqSeq !== reqSeq) {
+                    socket.leave(roomName);
+                    room.sockets.delete(socket.id);
+                    if (room.sockets.size === 0) {
+                        room.destroyed = true;
+                        if (kickRooms.get(channelSlug) === room) kickRooms.delete(channelSlug);
+                    }
+                    return;
+                }
+
                 // Abort only if all sockets left or room was destroyed while awaiting API
                 if (room.destroyed || room.sockets.size === 0) {
                     if (kickRooms.get(channelSlug) === room) {
@@ -587,6 +598,16 @@ function registerChatSockets(io, pollManager) {
 
             try {
                 await client.connect();
+                if (socket.data.twitchReqSeq !== reqSeq) {
+                    socket.leave(roomName);
+                    room.sockets.delete(socket.id);
+                    if (room.sockets.size === 0) {
+                        room.destroyed = true;
+                        if (twitchRooms.get(cleanChannel) === room) twitchRooms.delete(cleanChannel);
+                        client.disconnect().catch(() => {});
+                    }
+                    return;
+                }
                 if (room.destroyed || room.sockets.size === 0) {
                     client.disconnect().catch(() => {});
                     return;
@@ -594,7 +615,7 @@ function registerChatSockets(io, pollManager) {
 
                 let roomId = null;
                 try {
-                    const headers = getUserAuthHeaders();
+                    const headers = await getTwitchAuthHeaders();
                     if (headers) {
                         const userRes = await twitchHttp.get(
                             `https://api.twitch.tv/helix/users?login=${encodeURIComponent(cleanChannel)}`,
@@ -606,6 +627,16 @@ function registerChatSockets(io, pollManager) {
                     console.warn(`[Twitch] Failed to fetch roomId for ${cleanChannel}:`, err.message);
                 }
 
+                if (socket.data.twitchReqSeq !== reqSeq) {
+                    socket.leave(roomName);
+                    room.sockets.delete(socket.id);
+                    if (room.sockets.size === 0) {
+                        room.destroyed = true;
+                        if (twitchRooms.get(cleanChannel) === room) twitchRooms.delete(cleanChannel);
+                        client.disconnect().catch(() => {});
+                    }
+                    return;
+                }
                 if (room.destroyed) return;
                 room.roomId = roomId;
                 room.connected = true;
@@ -629,15 +660,7 @@ function registerChatSockets(io, pollManager) {
         });
     });
 
-    const statsInterval = setInterval(() => {
-        io.emit('statistic', { globalConnectionCount: getGlobalConnectionCount() });
-    }, 5000);
-    if (typeof statsInterval.unref === 'function') {
-        statsInterval.unref();
-    }
-
     return function cleanupAllRooms() {
-        clearInterval(statsInterval);
         for (const room of tiktokRooms.values()) {
             try { room.wrapper.disconnect(); } catch (e) {}
         }

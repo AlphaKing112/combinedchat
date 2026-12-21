@@ -78,19 +78,6 @@ a:hover {
     letter-spacing: 0.5px;
 }
 
-
-
-.splitchattable, .splitstatetable {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0 8px;
-    table-layout: fixed;
-}
-
-.splitstatetable td {
-    width: 50%;
-}
-
 .containerheader {
     text-align: left;
     font-size: 1.2em;
@@ -790,35 +777,14 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     }
 }
 
-/* Remove Kick-specific avatar wrapper styles */
-.kick-avatar-circle { display: none !important; }
-.kick-avatar-circle .miniprofilepicture { display: none !important; }
-
 /* TikTok: circular avatar, no border */
-
 .chatcontainer .tiktok-message .miniprofilepicture {
     border-radius: 50%;
     width: 22px;
     height: 22px;
     object-fit: cover;
     margin-right: 6px;
-    border: none !important; /* Remove blue border for TikTok */
-}
-
-/* Username and message styling */
-
-.tiktok-badge {
-    display: inline-block;
-    background: #58a6ff;
-    color: #fff;
-    font-weight: bold;
-    font-size: 0.85em;
-    border-radius: 4px;
-    padding: 2px 8px;
-    margin-right: 8px;
-    letter-spacing: 1px;
-    vertical-align: middle;
-    box-shadow: 0 1px 4px #0003;
+    border: none !important;
 }
 
 .description {
@@ -959,55 +925,6 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 }
 .context-menu-item:hover {
     background: #444;
-}
-
-#notification-container {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.notification-toast {
-    background: #333;
-    color: #fff;
-    padding: 12px 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    font-family: 'Open Sans', sans-serif;
-    animation: slideInRight 0.3s ease-out forwards;
-    border-left: 4px solid #9146FF;
-    min-width: 200px;
-}
-.notification-toast.error {
-    border-left-color: #ff5555;
-}
-.notification-toast.success {
-    border-left-color: #53fc18;
-}
-
-@keyframes slideInRight {
-    from {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
-}
-@keyframes fadeOutRight {
-    from {
-        transform: translateX(0);
-        opacity: 1;
-    }
-    to {
-        transform: translateX(100%);
-        opacity: 0;
-    }
 }
 
 #chatInput:focus {

@@ -17,6 +17,13 @@ let diamondsCount = 0;
 let tiktokConnectTimeout = null;
 let tiktokReconnectTimer = null;
 
+// Skip rendering/downloading profile pictures on obs.html unless Show Avatars is explicitly enabled
+function shouldRenderChatAvatars() {
+    if (!isObsOverlayPage()) return true;
+    const val = window.settings && window.settings.showAvatars;
+    return val === '1' || val === 'true' || val === true;
+}
+
 // Bounded event deduplication Set (fixes ReferenceError: processedLikeEvents is not defined)
 const processedTikTokEvents = new Set();
 function markTikTokEventProcessed(msgId) {
@@ -271,17 +278,8 @@ function connectKickChannel(rawInput) {
     $('#stateText').text('Connecting to Kick...');
     fetchKickSubBadges(kickInput);
 
-    // Attempt frontend chatroomId lookup to bypass server-side Cloudflare blocks; fall back cleanly to backend
-    fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(kickInput)}`)
-        .then(r => r.json())
-        .then(data => {
-            const chatroomId = !data.error ? (data.chatroom?.id || data.chatroom_id || data.id || null) : null;
-            window.connection.setKickChannel(kickInput, chatroomId);
-        })
-        .catch(() => {
-            window.connection.setKickChannel(kickInput, null);
-        });
-
+    // Connect directly through backend (avoids slow browser CORS/Cloudflare pre-fetch)
+    window.connection.setKickChannel(kickInput, null);
     return true;
 }
 
@@ -720,6 +718,7 @@ function handleTikTokEventLive(typeEvent, data) {
     if (data.msgId && markTikTokEventProcessed(data.msgId)) return;
 
     const pic = sanitizeUrl(data.profilePictureUrl);
+    const avatarHtml = shouldRenderChatAvatars() && pic ? `<img class="miniprofilepicture" src="${pic}">` : '';
     const displayUser = escapeHtml(data.nickname || data.uniqueId || 'Viewer');
     const userColor = stringToColor(data.uniqueId || data.nickname || '');
 
@@ -729,7 +728,7 @@ function handleTikTokEventLive(typeEvent, data) {
             appendChatMessage(
                 `<div class="tiktok-message gift-msg">
                     ${PLATFORM_SVG.tiktok}
-                    <img class="miniprofilepicture" src="${pic}">
+                    ${avatarHtml}
                     <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text">💎 [GIFT] sent ${dc} diamonds</span>
                 </div>`
             );
@@ -738,7 +737,7 @@ function handleTikTokEventLive(typeEvent, data) {
         appendChatMessage(
             `<div class="tiktok-message like-msg">
                 ${PLATFORM_SVG.tiktok}
-                <img class="miniprofilepicture" src="${pic}">
+                ${avatarHtml}
                 <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text" style="color: #ff6b81;">❤️ liked the stream</span>
             </div>`
         );
@@ -746,7 +745,7 @@ function handleTikTokEventLive(typeEvent, data) {
         appendChatMessage(
             `<div class="tiktok-message follow-msg">
                 ${PLATFORM_SVG.tiktok}
-                <img class="miniprofilepicture" src="${pic}">
+                ${avatarHtml}
                 <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text">🤝 shared or followed</span>
             </div>`
         );
@@ -882,13 +881,18 @@ function initPlatformListeners() {
         if (state) {
             const vCount = extractViewerCount(state);
             if (vCount > -1) viewerCount = vCount;
-            try {
-                const str = JSON.stringify(state);
-                const matches = [...str.matchAll(/"(?:likeCount|like_count|totalLikeCount)":\s*"?(\d+)"?/gi)];
-                if (matches.length > 0) {
-                    likeCount = Math.max(...matches.map(m => parseInt(m[1], 10)));
-                }
-            } catch (e) {}
+            const directLikes = parseInt(
+                state.roomInfo?.like_count ??
+                state.roomInfo?.likeCount ??
+                state.totalLikeCount ??
+                state.likeCount ??
+                state.like_count ??
+                0,
+                10
+            );
+            if (!Number.isNaN(directLikes) && directLikes > 0) {
+                likeCount = directLikes;
+            }
         }
         updateRoomStats();
     });
@@ -920,12 +924,13 @@ function initPlatformListeners() {
     socket.on('chat', (msg) => {
         if (!msg || isBotMessage(msg.uniqueId)) return;
         const pic = sanitizeUrl(msg.profilePictureUrl);
+        const avatarHtml = shouldRenderChatAvatars() && pic ? `<img class="miniprofilepicture" src="${pic}">` : '';
         const displayUser = escapeHtml(msg.nickname || msg.uniqueId || 'Viewer');
         const userColor = stringToColor(msg.uniqueId || msg.nickname || '');
         appendChatMessage(
             `<div class="tiktok-message chat-msg">
                 ${PLATFORM_SVG.tiktok}
-                <img class="miniprofilepicture" src="${pic}">
+                ${avatarHtml}
                 <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="message-text chat-message-text">${linkify(escapeHtml(msg.comment || ''))}</span>
             </div>`,
             'TikTok chat: message received'
@@ -964,12 +969,13 @@ function initPlatformListeners() {
     socket.on('member', (data) => {
         if (!data) return;
         const pic = sanitizeUrl(data.profilePictureUrl);
+        const avatarHtml = shouldRenderChatAvatars() && pic ? `<img class="miniprofilepicture" src="${pic}">` : '';
         const displayUser = escapeHtml(data.nickname || data.uniqueId || 'Viewer');
         const userColor = stringToColor(data.uniqueId || data.nickname || '');
         appendChatMessage(
             `<div class="tiktok-message join-msg">
                 ${PLATFORM_SVG.tiktok}
-                <img class="miniprofilepicture" src="${pic}">
+                ${avatarHtml}
                 <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text" style="color: #4ade80;">🚪 joined the chat</span>
             </div>`
         );
@@ -1009,6 +1015,9 @@ function initPlatformListeners() {
         const safeMsgId = escapeHtml(msgId);
         const rawPic = msg.sender?.profile_picture || msg.sender?.profilePic || msg.sender?.profile_picture_url || INLINE_KICK_FALLBACK_SVG;
         const safePic = sanitizeUrl(rawPic, INLINE_KICK_FALLBACK_SVG);
+        const avatarHtml = shouldRenderChatAvatars()
+            ? `<img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUsername}">`
+            : '';
         const color = ensureReadableColor(msg.sender?.color, stringToColor(rawUsername));
         const badgeHtml = renderKickBadges(msg.sender?.badges || msg.badges);
         const messageHtml = renderKickMessage(msg.content);
@@ -1016,7 +1025,7 @@ function initPlatformListeners() {
         appendChatMessage(
             `<div class="kick-message kick-user-${safeLowerUser}" id="kick-msg-${safeMsgId}">
                 ${PLATFORM_SVG.kick}
-                <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUsername}">
+                ${avatarHtml}
                 ${badgeHtml}
                 <b class="kick-user-trigger chat-username" style="color:${color} !important; cursor: pointer;"
                    data-user-id="${escapeHtml(msg.sender?.id || '')}"
@@ -1034,11 +1043,14 @@ function initPlatformListeners() {
         const rawUser = gift.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(gift.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
+        const avatarHtml = shouldRenderChatAvatars()
+            ? `<img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">`
+            : '';
         const color = ensureReadableColor(gift.sender?.color, stringToColor(rawUser));
         appendChatMessage(
             `<div class="kick-gift">
                 ${PLATFORM_SVG.kick}
-                <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
+                ${avatarHtml}
                 <span class="gift-icon">🎁</span>
                 <b style="color:${color} !important">${safeUser}</b>
                 <span>sent ${escapeHtml(gift.gift?.count || 1)}x ${escapeHtml(gift.gift?.name || 'Gift')}</span>
@@ -1052,13 +1064,16 @@ function initPlatformListeners() {
         const rawUser = sub.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(sub.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
+        const avatarHtml = shouldRenderChatAvatars()
+            ? `<img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">`
+            : '';
         const color = ensureReadableColor(sub.sender?.color, stringToColor(rawUser));
         const months = parseInt(sub.subscription?.months, 10) || 1;
         const subMsg = sub.subscription?.message ? `<span class="sub-message">"${escapeHtml(sub.subscription.message)}"</span>` : '';
         appendChatMessage(
             `<div class="kick-subscription">
                 ${PLATFORM_SVG.kick}
-                <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
+                ${avatarHtml}
                 <span class="sub-icon">💜</span>
                 <b style="color:${color} !important">${safeUser}</b>
                 <span>subscribed for ${months} month${months > 1 ? 's' : ''}</span>
@@ -1089,11 +1104,14 @@ function initPlatformListeners() {
         const rawUser = follow.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(follow.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
+        const avatarHtml = shouldRenderChatAvatars()
+            ? `<img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">`
+            : '';
         const color = ensureReadableColor(follow.sender?.color, stringToColor(rawUser));
         appendChatMessage(
             `<div class="kick-follow">
                 ${PLATFORM_SVG.kick}
-                <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
+                ${avatarHtml}
                 <span class="follow-icon">👋</span>
                 <b style="color:${color} !important">${safeUser}</b>
                 <span>followed the channel</span>
@@ -1115,14 +1133,13 @@ function initPlatformListeners() {
     });
 
     socket.on('updateKickAvatar', (data) => {
-        if (!data?.username || !data?.url) return;
+        if (!shouldRenderChatAvatars() || !data?.username || !data?.url) return;
         const safeUrl = sanitizeUrl(data.url);
         if (!safeUrl) return;
-        $('.kick-avatar-img').each(function () {
-            if (this.dataset.username === data.username) {
-                this.src = data.url;
-            }
-        });
+        try {
+            const imgs = document.querySelectorAll(`.kick-avatar-img[data-username="${CSS.escape(data.username)}"]`);
+            imgs.forEach((img) => { img.src = data.url; });
+        } catch (e) {}
     });
 
     socket.on('kickMessageDeleted', (data) => {
@@ -1193,15 +1210,14 @@ function initPlatformListeners() {
     });
 
     socket.on('updateTwitchAvatar', (data) => {
-        if (!data?.username || !data?.url) return;
+        if (!shouldRenderChatAvatars() || !data?.username || !data?.url) return;
         const safeUrl = sanitizeUrl(data.url);
         if (!safeUrl) return;
-        const target = data.username.toLowerCase();
-        $('.twitch-avatar-img').each(function () {
-            if ((this.dataset.username || '').toLowerCase() === target) {
-                this.src = data.url;
-            }
-        });
+        try {
+            const target = data.username.toLowerCase();
+            const imgs = document.querySelectorAll(`.twitch-avatar-img[data-username-lower="${CSS.escape(target)}"]`);
+            imgs.forEach((img) => { img.src = data.url; });
+        } catch (e) {}
     });
 
     socket.on('twitchChat', (data) => {
@@ -1232,8 +1248,9 @@ function initPlatformListeners() {
         const badgeHtml = badgeImgs ? `<span class="chat-badges">${badgeImgs}</span>` : '';
 
         const safePic = sanitizeUrl(data.profilePic);
-        const profilePicHtml = safePic
-            ? `<img src="${safePic}" class="miniprofilepicture twitch-avatar-img" data-username="${escapeHtml(rawUsername)}" style="border: 2px solid #9146FF !important;">`
+        const safeLowerUser = rawUsername.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const profilePicHtml = (shouldRenderChatAvatars() && safePic)
+            ? `<img src="${safePic}" class="miniprofilepicture twitch-avatar-img" data-username="${escapeHtml(rawUsername)}" data-username-lower="${escapeHtml(rawUsername.toLowerCase())}" style="border: 2px solid #9146FF !important;">`
             : '';
 
         const parsedMessage = linkify(parseTwitchEmotes(data.message || '', tags.emotes));
@@ -1241,7 +1258,6 @@ function initPlatformListeners() {
         const safeRoomId = escapeHtml(tags['room-id'] || window.currentTwitchRoomId || '');
         const safeMsgId = escapeHtml(tags.id || '');
         const safeDisplayName = escapeHtml(displayName);
-        const safeLowerUser = rawUsername.toLowerCase().replace(/[^a-z0-9_-]/g, '');
         const subMonths = escapeHtml(tags['badge-info']?.subscriber || '');
 
         appendChatMessage(

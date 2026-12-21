@@ -68,7 +68,7 @@ window.checkTwitchAuthStatus = function () {
                 fetch('/api/twitch/auth', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ token: savedTwitchToken })
+                    body: JSON.stringify({ token: savedTwitchToken, restore: true })
                 })
                     .then(r => r.json())
                     .then(rData => {
@@ -471,7 +471,7 @@ function renderNativePinnedMessage(pin) {
                 <path fill-rule="evenodd" d="M18 4V2H6v2h2v5a3 3 0 0 0-3 3v4h14v-4a3 3 0 0 0-3-3V4h2Zm-1 10H7v-2a1 1 0 0 1 1-1h2V4h4v7h2a1 1 0 0 1 1 1v2Z" clip-rule="evenodd"></path><path d="M13 18h-2v4h2v-4Z"></path>
             </svg>
             <span style="color: #aaa;">Pinned by </span>
-            <img src="https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/1" style="height:12px;vertical-align:middle;margin:0 2px;">
+            <img src="https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3" style="height:14px;vertical-align:middle;margin:0 2px;" onerror="this.style.display='none'">
             <span style="color: #e3e5eb;">${pinner}</span>
         </div>
         <div style="font-size: 14px; font-weight: bold; margin: 4px 0;">${text}</div>
@@ -716,10 +716,11 @@ function renderEmoteGrid(containerSelector, emotesArray) {
     for (const emote of emotesArray) {
         const img = document.createElement('img');
         img.className = 'emote-img';
-        img.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(emote.id)}/default/dark/1.0`;
+        img.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(emote.id)}/default/dark/2.0`;
         img.title = emote.name;
         img.alt = emote.name;
         img.loading = 'lazy';
+        img.onerror = function () { this.style.display = 'none'; };
         img.addEventListener('click', () => window.insertEmote(emote.name));
         frag.appendChild(img);
     }

@@ -1,8 +1,11 @@
 const express = require('express');
+const crypto = require('crypto');
 const { updateEnvVars } = require('../services/envStore');
 const { requireSameOrigin } = require('../services/security');
 const {
     twitchHttp,
+    twitchAuthStates,
+    twitchAuthStatusCache,
     getUserAuthHeaders,
     getTwitchModeratorId,
     resetTwitchModeratorId,
@@ -243,7 +246,9 @@ function createTwitchRouter(io) {
         const protocol = String(req.headers['x-forwarded-proto'] || req.protocol).split(',')[0].trim();
         const host = req.headers.host;
         const redirectUri = `${protocol}://${host}/twitch-callback.html`;
-        const authUrl = `https://id.twitch.tv/oauth2/authorize?client_id=${encodeURIComponent(process.env.TWITCH_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent(scopes)}`;
+        const state = crypto.randomBytes(16).toString('hex');
+        twitchAuthStates.set(state, true);
+        const authUrl = `https://id.twitch.tv/oauth2/authorize?client_id=${encodeURIComponent(process.env.TWITCH_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}`;
         return res.json({ url: authUrl });
     });
 
@@ -251,20 +256,34 @@ function createTwitchRouter(io) {
         const headers = getUserAuthHeaders();
         if (!headers) return res.json({ authorized: false });
 
+        const tokenKey = crypto.createHash('sha256').update(process.env.TWITCH_ACCESS_TOKEN || '').digest('hex').slice(0, 16);
+        const cached = twitchAuthStatusCache.get(tokenKey);
+        if (cached) return res.json(cached);
+
         try {
             const response = await twitchHttp.get('https://api.twitch.tv/helix/users', { headers });
             const user = response.data?.data?.[0];
             if (!user) return res.json({ authorized: false });
-            return res.json({ authorized: true, username: user.login, displayName: user.display_name || user.login });
+            const statusPayload = { authorized: true, username: user.login, displayName: user.display_name || user.login };
+            twitchAuthStatusCache.set(tokenKey, statusPayload);
+            return res.json(statusPayload);
         } catch (e) {
             return res.json({ authorized: false });
         }
     });
 
     router.post('/api/twitch/auth', requireSameOrigin, async (req, res) => {
-        const { token } = req.body || {};
+        const { token, state, restore } = req.body || {};
         if (!token || typeof token !== 'string' || !token.trim()) {
             return sendError(res, 400, 'Token is required');
+        }
+
+        // Validate OAuth CSRF state on fresh OAuth callbacks (restore=true allows saved localStorage re-sync)
+        if (!restore) {
+            if (!state || !twitchAuthStates.get(String(state))) {
+                return sendError(res, 400, 'Invalid or expired Twitch OAuth state. Please click Authorize Twitch again.');
+            }
+            twitchAuthStates.delete(String(state));
         }
 
         await updateEnvVars({ TWITCH_ACCESS_TOKEN: token.trim() });

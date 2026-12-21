@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Centralized Chat Container Rendering, Pruning, Auto-Scroll & Delegation
+   Centralized Chat Container Rendering (rAF-Batched), Pruning & Delegation
    ========================================================================== */
 
 const MAX_CHAT_MESSAGES = 100;
@@ -9,6 +9,12 @@ let shouldAutoScroll = true;
 let isUserScrolling = false;
 let scrollResetTimeout = null;
 let isChatHovered = false;
+let scrollBtnVisible = false;
+let scrollRafScheduled = false;
+
+// Frame-batched message queue to prevent per-message layout thrashing in fast chats
+let pendingChatQueue = [];
+let chatFlushRafId = null;
 
 function getActiveChatContainer() {
     const main = $('.chatcontainer');
@@ -25,81 +31,149 @@ function isChatScrolledToBottom() {
     return el.scrollHeight - el.scrollTop - el.clientHeight < margin;
 }
 
-function scheduleDisappearIfConfigured($node) {
+function scheduleDisappearIfConfigured(domNode) {
     const secs = window.settings && window.settings.disappear ? parseInt(window.settings.disappear, 10) : 0;
-    if (secs > 0) {
+    if (secs > 0 && domNode) {
         setTimeout(() => {
-            if (!$node || !$node.length) return;
-            $node.addClass('chat-msg-exiting');
-            setTimeout(() => $node.remove(), 480);
+            if (!domNode.isConnected) return;
+            domNode.classList.add('chat-msg-exiting');
+            setTimeout(() => {
+                if (domNode.parentNode) domNode.remove();
+            }, 480);
         }, secs * 1000);
+    }
+}
+
+function flushChatQueue() {
+    chatFlushRafId = null;
+    if (pendingChatQueue.length === 0) return;
+
+    const batch = pendingChatQueue;
+    pendingChatQueue = [];
+
+    const { container, isMainChat } = getActiveChatContainer();
+    const chatEl = container[0];
+    if (!chatEl) return;
+
+    const doScroll = isMainChat ? shouldAutoScroll : isChatScrolledToBottom();
+    const fragment = document.createDocumentFragment();
+    const template = document.createElement('template');
+    let latestStatusText = null;
+
+    for (const item of batch) {
+        template.innerHTML = item.html.trim();
+        const node = template.content.firstElementChild;
+        if (node) {
+            fragment.appendChild(node);
+            scheduleDisappearIfConfigured(node);
+        }
+        if (item.statusText) {
+            latestStatusText = item.statusText;
+        }
+    }
+
+    // Single DOM write for the entire frame batch
+    chatEl.appendChild(fragment);
+
+    // Prune excess old messages in a single pass
+    let msgCount = 0;
+    const children = chatEl.children;
+    for (let i = 0; i < children.length; i++) {
+        if (children[i].tagName === 'DIV' && !children[i].classList.contains('containerheader')) {
+            msgCount++;
+        }
+    }
+    if (msgCount > MAX_CHAT_MESSAGES) {
+        let toRemove = msgCount - MAX_CHAT_MESSAGES;
+        let idx = 0;
+        while (toRemove > 0 && idx < chatEl.children.length) {
+            const child = chatEl.children[idx];
+            if (child.tagName === 'DIV' && !child.classList.contains('containerheader')) {
+                child.remove();
+                toRemove--;
+            } else {
+                idx++;
+            }
+        }
+    }
+
+    // Single scrollHeight read + scrollTop write per frame
+    if (doScroll) {
+        chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    if (latestStatusText) {
+        const stateEl = document.getElementById('stateText');
+        if (stateEl) stateEl.textContent = latestStatusText;
     }
 }
 
 /**
  * Single entry point for appending any chat/event HTML node.
- * Replaces global $.fn.append monkey-patching and duplicated prune/scroll logic.
+ * Batches multiple messages arriving in the same animation frame into one DOM write & reflow.
  */
 function appendChatMessage(html, statusText) {
-    const { container, isMainChat } = getActiveChatContainer();
-    if (!container.length) return null;
+    if (!html) return null;
+    pendingChatQueue.push({ html, statusText });
 
-    const doScroll = isMainChat ? shouldAutoScroll : isChatScrolledToBottom();
-    const $el = $(html);
-    container.append($el);
-
-    scheduleDisappearIfConfigured($el);
-
-    const allMessages = container.children('div:not(.containerheader)');
-    if (allMessages.length > MAX_CHAT_MESSAGES) {
-        allMessages.slice(0, allMessages.length - MAX_CHAT_MESSAGES).remove();
+    // Flush immediately if tab/OBS scene is backgrounded (rAF pauses when hidden)
+    if (document.hidden || typeof window.requestAnimationFrame !== 'function') {
+        if (chatFlushRafId !== null) {
+            cancelAnimationFrame(chatFlushRafId);
+            chatFlushRafId = null;
+        }
+        flushChatQueue();
+    } else if (chatFlushRafId === null) {
+        chatFlushRafId = window.requestAnimationFrame(flushChatQueue);
     }
-
-    const chatEl = container[0];
-    if (chatEl && doScroll) {
-        container.scrollTop(chatEl.scrollHeight);
-    }
-
-    if (statusText) {
-        $('#stateText').text(statusText);
-    }
-
-    return $el;
+    return null;
 }
 window.appendChatMessage = appendChatMessage;
+
+function setScrollButtonVisible(visible) {
+    if (visible === scrollBtnVisible) return;
+    scrollBtnVisible = visible;
+    const btn = $('#scrollToBottomBtn');
+    if (visible) btn.stop(true, true).fadeIn(180);
+    else btn.stop(true, true).fadeOut(180);
+}
 
 function scrollToBottom() {
     const { container } = getActiveChatContainer();
     if (container.length) {
-        container.scrollTop(container[0].scrollHeight + 500);
+        container[0].scrollTop = container[0].scrollHeight + 500;
         shouldAutoScroll = true;
         isUserScrolling = false;
-        $('#scrollToBottomBtn').fadeOut(200);
+        setScrollButtonVisible(false);
     }
 }
 window.scrollToBottom = scrollToBottom;
 
 function initChatContainerHandlers() {
     const chat = $('.chatcontainer');
-    if (chat.length) {
-        chat.off('scroll._autoscr mouseenter._pause mouseleave._pause');
+    const chatEl = chat[0];
+    if (chatEl) {
+        chat.off('mouseenter._pause mouseleave._pause');
 
-        chat.on('scroll._autoscr', function () {
-            isUserScrolling = true;
-            if (scrollResetTimeout) clearTimeout(scrollResetTimeout);
-            scrollResetTimeout = setTimeout(() => {
-                isUserScrolling = false;
-            }, 1500);
+        if (chatEl._ccScrollListener) {
+            chatEl.removeEventListener('scroll', chatEl._ccScrollListener);
+        }
+        chatEl._ccScrollListener = () => {
+            if (scrollRafScheduled) return;
+            scrollRafScheduled = true;
+            window.requestAnimationFrame(() => {
+                scrollRafScheduled = false;
+                isUserScrolling = true;
+                if (scrollResetTimeout) clearTimeout(scrollResetTimeout);
+                scrollResetTimeout = setTimeout(() => {
+                    isUserScrolling = false;
+                }, 1500);
 
-            shouldAutoScroll = this.scrollHeight - this.scrollTop - this.clientHeight < SCROLL_MARGIN;
-
-            const scrollBtn = $('#scrollToBottomBtn');
-            if (shouldAutoScroll) {
-                scrollBtn.fadeOut(200);
-            } else {
-                scrollBtn.fadeIn(200);
-            }
-        });
+                shouldAutoScroll = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < SCROLL_MARGIN;
+                setScrollButtonVisible(!shouldAutoScroll);
+            });
+        };
+        chatEl.addEventListener('scroll', chatEl._ccScrollListener, { passive: true });
 
         chat.on('mouseenter._pause', function () {
             isChatHovered = true;
@@ -111,11 +185,11 @@ function initChatContainerHandlers() {
                     indicator = $('<div class="chat-paused-indicator">Chat Paused</div>');
                     $(this).parent().append(indicator);
                 }
-                indicator.fadeIn(200);
+                indicator.stop(true, true).fadeIn(180);
             }
         }).on('mouseleave._pause', function () {
             isChatHovered = false;
-            $('.chat-paused-indicator').fadeOut(200);
+            $('.chat-paused-indicator').stop(true, true).fadeOut(180);
 
             if (this.scrollHeight - this.scrollTop - this.clientHeight < SCROLL_MARGIN * 2) {
                 shouldAutoScroll = true;

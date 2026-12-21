@@ -1,16 +1,7 @@
 const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const WebSocket = require('ws');
-const axios = require('axios');
-
-let cachedGotScraping = null;
-async function getGotScraping() {
-    if (!cachedGotScraping) {
-        const mod = await import('got-scraping');
-        cachedGotScraping = mod.gotScraping;
-    }
-    return cachedGotScraping;
-}
+const { getGotScraping, fetchKickJson, fetchKickChannelData } = require('./services/kickApi');
 
 const DEFAULT_HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
@@ -65,25 +56,7 @@ class KickChatFallback extends EventEmitter {
     }
 
     async fetchJsonWithFallback(url, timeoutMs = 8000) {
-        try {
-            const response = await axios.get(url, {
-                headers: DEFAULT_HEADERS,
-                timeout: timeoutMs
-            });
-            return response.data;
-        } catch (err) {
-            const status = err.response?.status;
-            if (status === 403 || status === 429 || !status) {
-                const gotScraping = await getGotScraping();
-                const resp = await gotScraping({
-                    url,
-                    responseType: 'json',
-                    timeout: { request: timeoutMs }
-                });
-                return resp.body;
-            }
-            throw err;
-        }
+        return fetchKickJson(url, timeoutMs);
     }
 
     async getChannelInfo() {
@@ -92,16 +65,7 @@ class KickChatFallback extends EventEmitter {
                 return { chatroom_id: this.chatroomId, channel_id: this.channelId };
             }
 
-            // Try v2 first (returns both id and chatroom.id cleanly), then v1 fallback
-            let data = null;
-            for (const apiVer of ['v2', 'v1']) {
-                try {
-                    const url = `https://kick.com/api/${apiVer}/channels/${encodeURIComponent(this.channelSlug)}`;
-                    data = await this.fetchJsonWithFallback(url, 8000);
-                    if (data && (data.chatroom?.id || data.chatroom_id || data.id)) break;
-                } catch (e) {}
-            }
-
+            const data = await fetchKickChannelData(this.channelSlug);
             if (!data) return null;
 
             const chatroomId = this.chatroomId || data.chatroom?.id || data.chatroom_id || null;
@@ -281,6 +245,15 @@ class KickChatFallback extends EventEmitter {
                             continue;
                         }
 
+                        // Token refresh ACK -> schedule next refresh from actual server TTL
+                        if (msg.refresh && msg.refresh.ttl) {
+                            const nextTtl = parseInt(msg.refresh.ttl, 10);
+                            if (nextTtl > 180) {
+                                this.scheduleTokenRefresh((nextTtl - 120) * 1000);
+                            }
+                            continue;
+                        }
+
                         // Live publication event
                         if (msg.push?.pub?.data) {
                             this.handleKickEvent(msg.push.pub.data);
@@ -337,6 +310,7 @@ class KickChatFallback extends EventEmitter {
                 console.warn(`[KickChat] Token refresh failed for ${this.channelSlug}:`, e.message);
             }
         }, delayMs);
+        if (typeof this.tokenRefreshTimeout.unref === 'function') this.tokenRefreshTimeout.unref();
     }
 
     cleanupWebSocket() {
@@ -444,6 +418,7 @@ class KickChatFallback extends EventEmitter {
                 this.pollChatMessages();
             }
         }, 5000);
+        if (typeof this.pollingInterval.unref === 'function') this.pollingInterval.unref();
     }
 
     rememberMessageId(id) {
@@ -519,6 +494,7 @@ class KickChatFallback extends EventEmitter {
                     console.error('[KickChat] Reconnect failed:', error.message);
                 });
             }, delay);
+            if (typeof this.reconnectTimeout.unref === 'function') this.reconnectTimeout.unref();
         } else {
             console.warn(`[KickChat] Max WS reconnect attempts reached for ${this.channelSlug}, switching to polling`);
             this.startPolling().catch(() => {});

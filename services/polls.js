@@ -7,7 +7,41 @@ class PollManager {
         this.activePoll = null;
         this.pollTimerTimeout = null;
         this.pollHideTimeout = null;
+        this.pollUpdateTimer = null;
+        this.lastPollUpdateEmitAt = 0;
+        this.pendingPollUpdate = false;
         this.currentPollFont = 'Press Start 2P';
+    }
+
+    schedulePollUpdateBroadcast() {
+        const now = Date.now();
+        const elapsed = now - this.lastPollUpdateEmitAt;
+        const COALESCE_MS = 150;
+
+        // Leading edge: emit immediately if >=150ms since last update; coalesce rapid vote bursts
+        if (elapsed >= COALESCE_MS) {
+            this.lastPollUpdateEmitAt = now;
+            this.pendingPollUpdate = false;
+            if (this.pollUpdateTimer) {
+                clearTimeout(this.pollUpdateTimer);
+                this.pollUpdateTimer = null;
+            }
+            this.io.emit('pollUpdate', this.getPayload());
+            return;
+        }
+
+        this.pendingPollUpdate = true;
+        if (!this.pollUpdateTimer) {
+            this.pollUpdateTimer = setTimeout(() => {
+                this.pollUpdateTimer = null;
+                if (this.pendingPollUpdate && this.activePoll && this.activePoll.active && !this.activePoll.ended) {
+                    this.pendingPollUpdate = false;
+                    this.lastPollUpdateEmitAt = Date.now();
+                    this.io.emit('pollUpdate', this.getPayload());
+                }
+            }, COALESCE_MS - elapsed);
+            if (typeof this.pollUpdateTimer.unref === 'function') this.pollUpdateTimer.unref();
+        }
     }
 
     getPayload() {
@@ -56,6 +90,12 @@ class PollManager {
             clearTimeout(this.pollHideTimeout);
             this.pollHideTimeout = null;
         }
+        if (this.pollUpdateTimer) {
+            clearTimeout(this.pollUpdateTimer);
+            this.pollUpdateTimer = null;
+        }
+        this.pendingPollUpdate = false;
+        this.lastPollUpdateEmitAt = 0;
 
         if (font && typeof font === 'string') {
             this.currentPollFont = font.trim().slice(0, 60) || this.currentPollFont;
@@ -146,7 +186,7 @@ class PollManager {
         this.activePoll.voterMap.set(userKey, matchedOption.id);
         this.activePoll.totalVotes = this.activePoll.voterMap.size;
 
-        this.io.emit('pollUpdate', this.getPayload());
+        this.schedulePollUpdateBroadcast();
         return true;
     }
 
@@ -161,6 +201,12 @@ class PollManager {
             clearTimeout(this.pollHideTimeout);
             this.pollHideTimeout = null;
         }
+        if (this.pollUpdateTimer) {
+            clearTimeout(this.pollUpdateTimer);
+            this.pollUpdateTimer = null;
+        }
+        this.pendingPollUpdate = false;
+        this.lastPollUpdateEmitAt = 0;
 
         this.activePoll.ended = true;
         this.io.emit('pollEnd', this.getPayload());
@@ -174,11 +220,13 @@ class PollManager {
                 this.io.emit('pollCleared');
             }
         }, 10000);
+        if (typeof this.pollHideTimeout.unref === 'function') this.pollHideTimeout.unref();
     }
 
     cleanup() {
         if (this.pollTimerTimeout) clearTimeout(this.pollTimerTimeout);
         if (this.pollHideTimeout) clearTimeout(this.pollHideTimeout);
+        if (this.pollUpdateTimer) clearTimeout(this.pollUpdateTimer);
     }
 }
 

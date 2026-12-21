@@ -1,17 +1,25 @@
+const http = require('http');
+const https = require('https');
 const axios = require('axios');
 const { BoundedCache, dedupeInFlight } = require('./cache');
 
 const twitchHttp = axios.create({
-    timeout: 8000
+    timeout: 8000,
+    httpAgent: new http.Agent({ keepAlive: true, maxSockets: 32 }),
+    httpsAgent: new https.Agent({ keepAlive: true, maxSockets: 32 })
 });
 
 const twitchAvatarCache = new BoundedCache(2000, 60 * 60 * 1000); // 1 hour TTL
 const pendingAvatarRequests = new Map();
+const MAX_CONCURRENT_TWITCH_AVATARS = 4;
+let activeTwitchAvatarFetches = 0;
 
 const globalBadgesCache = new BoundedCache(1, 30 * 60 * 1000); // 30 min TTL
 const channelBadgesCache = new BoundedCache(100, 5 * 60 * 1000); // 5 min TTL
 const globalEmotesCache = new BoundedCache(1, 30 * 60 * 1000); // 30 min TTL
 const channelEmotesCache = new BoundedCache(100, 5 * 60 * 1000); // 5 min TTL
+const twitchAuthStates = new BoundedCache(500, 10 * 60 * 1000); // 10 min OAuth CSRF state TTL
+const twitchAuthStatusCache = new BoundedCache(10, 60 * 1000); // 60s auth status TTL
 const pendingBadgeEmoteFetches = new Map();
 
 let twitchModeratorId = null;
@@ -38,9 +46,14 @@ async function fetchTwitchAvatar(username) {
     const cached = twitchAvatarCache.get(lower);
     if (cached) return cached;
 
+    if (activeTwitchAvatarFetches >= MAX_CONCURRENT_TWITCH_AVATARS && !pendingAvatarRequests.has(lower)) {
+        return getDefaultTwitchAvatar(lower);
+    }
+
     return dedupeInFlight(pendingAvatarRequests, lower, async () => {
+        activeTwitchAvatarFetches++;
         try {
-            const res = await axios.get(`https://decapi.me/twitch/avatar/${encodeURIComponent(lower)}`, {
+            const res = await twitchHttp.get(`https://decapi.me/twitch/avatar/${encodeURIComponent(lower)}`, {
                 timeout: 3000,
                 responseType: 'text'
             });
@@ -51,6 +64,8 @@ async function fetchTwitchAvatar(username) {
             }
         } catch (e) {
             // Silently fall back to default avatar on decapi timeout/rate limit
+        } finally {
+            activeTwitchAvatarFetches = Math.max(0, activeTwitchAvatarFetches - 1);
         }
 
         const fallback = getDefaultTwitchAvatar(lower);
@@ -111,6 +126,7 @@ async function getTwitchAuthHeaders() {
 function resetTwitchModeratorId() {
     twitchModeratorId = null;
     pendingModIdFetch = null;
+    twitchAuthStatusCache.clear();
 }
 
 async function getTwitchModeratorId() {
@@ -272,6 +288,8 @@ async function fetchTwitchEmotes(broadcasterId) {
 
 module.exports = {
     twitchHttp,
+    twitchAuthStates,
+    twitchAuthStatusCache,
     getDefaultTwitchAvatar,
     getCachedTwitchAvatar,
     fetchTwitchAvatar,

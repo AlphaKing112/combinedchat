@@ -4,6 +4,7 @@ const { updateEnvVars } = require('../services/envStore');
 const { escapeHtml, requireSameOrigin } = require('../services/security');
 const {
     kickHttp,
+    kickAuthedRequest,
     kickChannelCache,
     kickAuthStates,
     fetchKickJson,
@@ -151,15 +152,14 @@ function createKickRouter(io) {
         }
 
         try {
-            const authHeader = { 'Authorization': `Bearer ${process.env.KICK_ACCESS_TOKEN}`, 'Accept': 'application/json' };
-            const chanRes = await kickHttp.get('https://api.kick.com/public/v1/channels', { headers: authHeader });
+            const chanRes = await kickAuthedRequest({ method: 'GET', url: 'https://api.kick.com/public/v1/channels' });
             const firstChan = chanRes.data?.data?.[0];
             if (firstChan?.slug) {
                 process.env.KICK_USERNAME = firstChan.slug;
                 return res.json({ authorized: true, username: firstChan.slug, displayName: firstChan.slug });
             }
 
-            const userRes = await kickHttp.get('https://api.kick.com/public/v1/users', { headers: authHeader });
+            const userRes = await kickAuthedRequest({ method: 'GET', url: 'https://api.kick.com/public/v1/users' });
             const uData = userRes.data;
             const user = Array.isArray(uData?.data) ? uData.data[0] : (uData?.data || uData);
             if (user && (user.username || user.name)) {
@@ -174,7 +174,7 @@ function createKickRouter(io) {
     });
 
     router.post('/api/kick/auth/logout', requireSameOrigin, async (req, res) => {
-        await updateEnvVars({ KICK_ACCESS_TOKEN: '', KICK_USERNAME: '' });
+        await updateEnvVars({ KICK_ACCESS_TOKEN: '', KICK_REFRESH_TOKEN: '', KICK_USERNAME: '' });
         return res.json({ success: true });
     });
 
@@ -184,9 +184,7 @@ function createKickRouter(io) {
 
         if (process.env.KICK_ACCESS_TOKEN && (!channelSlug || channelSlug === 'Kick User' || channelSlug === 'Kick Streamer')) {
             try {
-                const chanRes = await kickHttp.get('https://api.kick.com/public/v1/channels', {
-                    headers: { 'Authorization': `Bearer ${process.env.KICK_ACCESS_TOKEN}`, 'Accept': 'application/json' }
-                });
+                const chanRes = await kickAuthedRequest({ method: 'GET', url: 'https://api.kick.com/public/v1/channels' });
                 const firstChan = chanRes.data?.data?.[0];
                 if (firstChan?.slug) {
                     channelSlug = firstChan.slug;
@@ -260,12 +258,11 @@ function createKickRouter(io) {
             if (title !== undefined && title !== '') payload.stream_title = title;
             if (category_id !== undefined && category_id !== '') payload.category_id = parseInt(category_id, 10);
 
-            const response = await kickHttp.patch('https://api.kick.com/public/v1/channels', payload, {
-                headers: {
-                    'Authorization': `Bearer ${process.env.KICK_ACCESS_TOKEN}`,
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                }
+            const response = await kickAuthedRequest({
+                method: 'PATCH',
+                url: 'https://api.kick.com/public/v1/channels',
+                data: payload,
+                headers: { 'Content-Type': 'application/json' }
             });
 
             const channelSlug = (process.env.KICK_USERNAME || process.env.KICK_CHANNEL_NAME || 'mychannel').toLowerCase();
@@ -290,16 +287,11 @@ function createKickRouter(io) {
             return sendError(res, 401, 'Kick access token missing. Please authorize Kick first!');
         }
 
-        const authHeaders = {
-            'Authorization': `Bearer ${process.env.KICK_ACCESS_TOKEN}`,
-            'Content-Type': 'application/json'
-        };
-
         try {
             let authorizedUsername = process.env.KICK_USERNAME || null;
             if (!authorizedUsername) {
                 try {
-                    const userRes = await kickHttp.get('https://api.kick.com/public/v1/users', { headers: authHeaders });
+                    const userRes = await kickAuthedRequest({ method: 'GET', url: 'https://api.kick.com/public/v1/users' });
                     const uData = userRes.data;
                     const u = Array.isArray(uData?.data) ? uData.data[0] : (uData?.data || uData);
                     authorizedUsername = u?.username || u?.name || null;
@@ -325,7 +317,7 @@ function createKickRouter(io) {
                     `https://api.kick.com/public/v1/moderation/messages/${encMsgId}`
                 ]) {
                     try {
-                        await kickHttp.delete(url, { headers: authHeaders });
+                        await kickAuthedRequest({ method: 'DELETE', url });
                         success = true;
                         break;
                     } catch (e) {
@@ -356,7 +348,12 @@ function createKickRouter(io) {
                     'https://api.kick.com/public/v1/channels/bans'
                 ]) {
                     try {
-                        await kickHttp.post(url, payload, { headers: authHeaders });
+                        await kickAuthedRequest({
+                            method: 'POST',
+                            url,
+                            data: payload,
+                            headers: { 'Content-Type': 'application/json' }
+                        });
                         success = true;
                         break;
                     } catch (e) {

@@ -1,8 +1,11 @@
 const express = require('express');
+const http = require('http');
+const https = require('https');
 const axios = require('axios');
 const cheerio = require('cheerio');
 const fs = require('fs');
 const path = require('path');
+const { BoundedCache } = require('../services/cache');
 const { updateEnvVars } = require('../services/envStore');
 const { getOrCreateSessionJar } = require('../services/cookieJar');
 const { getGotScraping } = require('../services/kickApi');
@@ -12,6 +15,18 @@ const {
     isStreamElementsUrl,
     requireSameOrigin
 } = require('../services/security');
+
+const proxyHttp = axios.create({
+    httpAgent: new http.Agent({ keepAlive: true, maxSockets: 64 }),
+    httpsAgent: new https.Agent({ keepAlive: true, maxSockets: 64 })
+});
+
+const spaChunkMissCache = new BoundedCache(300, 60 * 1000);
+
+function isCacheableStaticPath(urlPath) {
+    const clean = String(urlPath || '').split('?')[0].toLowerCase();
+    return /\.(?:js|mjs|css|woff2?|ttf|svg|png|jpe?g|webp|gif|ico)$/.test(clean);
+}
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -348,7 +363,7 @@ function createProxyRouter() {
             let resHeaders;
             let resData;
 
-            const axiosResp = await axios({
+            const axiosResp = await proxyHttp({
                 method: currentMethod,
                 url: currentUrl,
                 headers,
@@ -450,7 +465,7 @@ function createProxyRouter() {
         let statusCode = 200;
 
         try {
-            const headResp = await axios.head(targetUrl, {
+            const headResp = await proxyHttp.head(targetUrl, {
                 headers: { 'User-Agent': DEFAULT_UA },
                 timeout: 2500,
                 maxRedirects: 5,
@@ -467,7 +482,7 @@ function createProxyRouter() {
             }
         } catch (e) {
             try {
-                const getResp = await axios.get(targetUrl, {
+                const getResp = await proxyHttp.get(targetUrl, {
                     headers: { 'User-Agent': DEFAULT_UA },
                     timeout: 2500,
                     maxRedirects: 5,
@@ -554,6 +569,9 @@ function createProxyRouter() {
                 timeout: 10000
             });
             res.setHeader('Content-Type', inferContentType(req.path, result.headers['content-type']));
+            if (result.status === 200 && isCacheableStaticPath(req.path)) {
+                res.setHeader('Cache-Control', 'private, max-age=300');
+            }
             res.removeHeader('X-Frame-Options');
             res.removeHeader('Content-Security-Policy');
             return res.status(result.status).send(result.data);
@@ -1319,6 +1337,9 @@ function createProxyRouter() {
             }
 
             res.setHeader('Content-Type', ct);
+            if (req.method === 'GET' && result.status === 200 && isCacheableStaticPath(parsedFinal.pathname)) {
+                res.setHeader('Cache-Control', 'private, max-age=300');
+            }
             res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
             res.setHeader('Access-Control-Allow-Credentials', 'true');
             res.removeHeader('X-Frame-Options');
@@ -1352,33 +1373,44 @@ function createProxyRouter() {
         const originCheck = await validateExternalUrl(targetOrigin);
         if (!originCheck.ok) return next();
 
-        const candidates = new Set([
+        const missKey = `${targetOrigin}|${safeRel}`;
+        if (spaChunkMissCache.get(missKey)) return next();
+
+        const candidates = Array.from(new Set([
             new URL(safeRel, refDir).href,
             `${targetOrigin}/${safeRel}`,
             `${targetOrigin}/assets/${safeRel}`,
             `${targetOrigin}/assets/dashboard/${safeRel}`,
             `${targetOrigin}/assets/homepage/${safeRel}`
-        ]);
+        ]));
 
-        for (const candidate of candidates) {
-            try {
+        try {
+            const hit = await Promise.any(candidates.map(async (candidate) => {
                 const result = await fetchWithSessionJar({
                     jar,
                     req,
                     initialUrl: candidate,
                     method: 'GET',
-                    timeout: 6000
+                    timeout: 3500
                 });
                 const ct = String(result.headers['content-type'] || '');
                 if (result.status === 200 && !ct.includes('text/html')) {
-                    res.setHeader('Content-Type', inferContentType(req.path, ct));
-                    res.removeHeader('X-Frame-Options');
-                    res.removeHeader('Content-Security-Policy');
-                    return res.status(200).send(result.data);
+                    return { data: result.data, ct };
                 }
-            } catch (e) {}
+                throw new Error('Not found');
+            }));
+
+            res.setHeader('Content-Type', inferContentType(req.path, hit.ct));
+            if (isCacheableStaticPath(req.path)) {
+                res.setHeader('Cache-Control', 'private, max-age=300');
+            }
+            res.removeHeader('X-Frame-Options');
+            res.removeHeader('Content-Security-Policy');
+            return res.status(200).send(hit.data);
+        } catch (e) {
+            spaChunkMissCache.set(missKey, true);
+            return next();
         }
-        return next();
     });
 
     // === Catch-all SPA navigation fallback inside Split View iframes ===

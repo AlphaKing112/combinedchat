@@ -35,10 +35,11 @@
     </div>
 
     <script>
-        // The token is returned in the URL hash, e.g., #access_token=xyz&scope=...
+        // The token is returned in the URL hash, e.g., #access_token=xyz&scope=...&state=...
         const hash = window.location.hash.substring(1);
         const params = new URLSearchParams(hash);
         const accessToken = params.get('access_token');
+        const oauthState = params.get('state') || '';
 
         // Scrub access token from browser address bar & history
         try {
@@ -55,13 +56,13 @@
                 } catch(e) {}
             }
 
-            // Send to our backend to store in server session
+            // Send to our backend to validate CSRF state and store token
             fetch('/api/twitch/auth', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ token: accessToken })
+                body: JSON.stringify({ token: accessToken, state: oauthState })
             })
             .then(res => res.json())
             .then(data => {

@@ -284,6 +284,37 @@ function applyDynamicOverlaySettings(newSettings) {
 }
 window.applyDynamicOverlaySettings = applyDynamicOverlaySettings;
 
+let overlayPanelFontsLoaded = false;
+
+function loadOverlayPanelFonts() {
+    if (overlayPanelFontsLoaded) return;
+    overlayPanelFontsLoaded = true;
+    const href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@500;700&family=Outfit:wght@500;700&family=Poppins:wght@500;700&family=Nunito:wght@600;700&family=Montserrat:wght@600;700&family=Oswald:wght@500;700&family=Bebas+Neue&display=swap';
+    if (!document.querySelector('link[data-overlay-fonts="1"]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.setAttribute('data-overlay-fonts', '1');
+        document.head.appendChild(link);
+    }
+}
+
+function toggleOverlayPanel() {
+    const body = document.getElementById('overlayPanelBody');
+    const icon = document.getElementById('expandIcon');
+    if (!body) return;
+    if (body.style.display === 'none') {
+        body.style.display = 'block';
+        if (icon) icon.style.transform = 'rotate(180deg)';
+        loadOverlayPanelFonts();
+        renderOverlayLivePreview();
+    } else {
+        body.style.display = 'none';
+        if (icon) icon.style.transform = 'rotate(0deg)';
+    }
+}
+window.toggleOverlayPanel = toggleOverlayPanel;
+
 // Dashboard overlay panel controls
 function refreshOverlay() {
     if (window.connection && window.connection.socket) {
