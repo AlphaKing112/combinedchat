@@ -350,6 +350,18 @@ class KickChatFallback extends EventEmitter {
         return merged;
     }
 
+    extractReplyInfo(chatData) {
+        const meta = chatData?.metadata;
+        if (!meta || typeof meta !== 'object') return null;
+        const origSender = meta.original_sender || meta.originalSender || null;
+        const origMsg = meta.original_message || meta.originalMessage || null;
+        const username = origSender?.username || origSender?.slug || '';
+        const content = origMsg?.content || '';
+        const messageId = origMsg?.id || null;
+        if (!username && !content) return null;
+        return { username, content, messageId };
+    }
+
     handleKickEvent(envelope) {
         if (!envelope || !envelope.event) return;
 
@@ -360,6 +372,7 @@ class KickChatFallback extends EventEmitter {
                 if (chatData.id && this.rememberMessageId(chatData.id)) return;
 
                 const badges = this.normalizeBadges(chatData.sender?.identity);
+                const reply = this.extractReplyInfo(chatData);
                 this.emit('ChatMessage', {
                     sender: {
                         id: chatData.sender?.id || null,
@@ -374,6 +387,7 @@ class KickChatFallback extends EventEmitter {
                     content: chatData.content || '',
                     emotes: chatData.emotes || [],
                     badges,
+                    reply,
                     timestamp: Date.now(),
                     id: chatData.id
                 });
@@ -455,6 +469,7 @@ class KickChatFallback extends EventEmitter {
                 if (msg.id && this.rememberMessageId(msg.id)) continue;
 
                 const badges = this.normalizeBadges(msg.sender?.identity);
+                const reply = this.extractReplyInfo(msg);
                 this.emit('ChatMessage', {
                     sender: {
                         id: msg.sender?.id || null,
@@ -469,6 +484,7 @@ class KickChatFallback extends EventEmitter {
                     content: msg.content || '',
                     emotes: msg.emotes || [],
                     badges,
+                    reply,
                     timestamp: Date.now(),
                     id: msg.id
                 });

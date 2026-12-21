@@ -429,6 +429,7 @@ function registerChatSockets(io, pollManager) {
                         content: msg.content,
                         emotes: msg.emotes || [],
                         badges,
+                        reply: msg.reply || null,
                         channelSlug,
                         sessionId,
                         timestamp: msg.timestamp || Date.now(),

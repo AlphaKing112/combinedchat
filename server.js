@@ -9,6 +9,7 @@ const PollManager = require('./services/polls');
 const createProxyRouter = require('./routes/proxy');
 const createTwitchRouter = require('./routes/twitch');
 const createKickRouter = require('./routes/kick');
+const createEmotesRouter = require('./routes/emotes');
 const registerChatSockets = require('./sockets/chat');
 
 // Prevent unhandled errors from crashing the server process
@@ -61,6 +62,7 @@ app.use(express.static('public', {
 }));
 
 // Mount modular route handlers (proxyRouter last so its iframe SPA fallback never shadows API routes)
+app.use(createEmotesRouter());
 app.use(createTwitchRouter(io));
 app.use(createKickRouter(io));
 app.use(proxyRouter);

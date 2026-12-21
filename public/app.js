@@ -48,7 +48,10 @@ $(document).ready(() => {
         });
     }
 
-    // 3. Initialize platform Socket.IO listeners (TikTok, Kick, Twitch)
+    // 3. Load global 7TV/BTTV/FFZ emotes and initialize platform Socket.IO listeners (TikTok, Kick, Twitch)
+    if (typeof window.loadGlobalThirdPartyEmotes === 'function') {
+        window.loadGlobalThirdPartyEmotes();
+    }
     if (typeof window.initPlatformListeners === 'function') {
         window.initPlatformListeners();
     }

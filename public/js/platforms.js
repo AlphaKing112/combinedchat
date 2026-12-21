@@ -24,6 +24,43 @@ function shouldRenderChatAvatars() {
     return val === '1' || val === 'true' || val === true;
 }
 
+// Unescape Twitch IRCv3 tag value escapes (\s -> space, \: -> ;, \\ -> \, \r/\n -> space)
+function unescapeIrcTagValue(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.replace(/\\([s:rn\\])/g, (_m, ch) => {
+        if (ch === 's') return ' ';
+        if (ch === ':') return ';';
+        if (ch === 'r' || ch === 'n') return ' ';
+        return '\\';
+    });
+}
+window.unescapeIrcTagValue = unescapeIrcTagValue;
+
+function renderReplyHeaderHtml(replyUser, rawReplyBody) {
+    const cleanUser = String(replyUser || '').trim().replace(/^@/, '');
+    // Replace Kick [emote:id:name] markup with readable emote name in compact reply snippet
+    let cleanBody = String(rawReplyBody || '')
+        .replace(/\[emote:\d+:([^\]]+)\]/gi, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!cleanUser && !cleanBody) return '';
+
+    const snippet = cleanBody.length > 90 ? cleanBody.slice(0, 90) + '…' : cleanBody;
+    const safeUser = escapeHtml(cleanUser || 'someone');
+    const safeSnippet = escapeHtml(snippet);
+    const fullTitle = escapeHtml(`Replying to @${cleanUser || 'someone'}${cleanBody ? ': ' + cleanBody : ''}`);
+
+    return (
+        `<span class="chat-reply-header" title="${fullTitle}">` +
+            '<span class="chat-reply-arrow">↩</span>' +
+            `<span class="chat-reply-user">@${safeUser}</span>` +
+            (safeSnippet ? `<span class="chat-reply-preview">${safeSnippet}</span>` : '') +
+        '</span>'
+    );
+}
+window.renderReplyHeaderHtml = renderReplyHeaderHtml;
+
 // Bounded event deduplication Set (fixes ReferenceError: processedLikeEvents is not defined)
 const processedTikTokEvents = new Set();
 function markTikTokEventProcessed(msgId) {
@@ -154,37 +191,17 @@ const KICK_FALLBACK_EMOTES = {
     FeelsDonkMan: 'https://files.kick.com/emotes/37368/fullsize'
 };
 
-// Precompile Kick emote Map & single RegExp once (50-100x faster than compiling 130 regexes per message)
+// Precompile Kick fallback emote O(1) Map (used only if not already in Kick channel or 7TV/BTTV/FFZ)
 const KICK_EMOTE_MAP = new Map();
-const KICK_EMOTE_REGEX = (() => {
-    const keys = Object.keys(KICK_FALLBACK_EMOTES).sort((a, b) => b.length - a.length);
-    for (const k of keys) {
-        KICK_EMOTE_MAP.set(k.toLowerCase(), { code: k, url: KICK_FALLBACK_EMOTES[k] });
-    }
-    const escaped = keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    return new RegExp(`\\b(?:${escaped.join('|')})\\b`, 'gi');
-})();
+for (const [code, url] of Object.entries(KICK_FALLBACK_EMOTES)) {
+    KICK_EMOTE_MAP.set(code.toLowerCase(), { code, url });
+}
 
 function renderKickMessage(content) {
-    let rendered = escapeHtml(content || '');
-
-    // Kick native emote syntax: [emote:1234:name]
-    rendered = rendered.replace(/\[emote:(\d+):([^\]]+)\]/gi, (_m, id, name) => {
-        const safeName = escapeHtml(name);
-        return `<img src="https://files.kick.com/emotes/${id}/fullsize" alt="${safeName}" class="kick-emote" title="${safeName}" style="height:1.5em;vertical-align:middle;">`;
-    });
-
-    // Replace fallback emotes ONLY in text segments outside HTML tags in a single regex pass
-    rendered = rendered.split(/(<[^>]+>)/g).map((seg) => {
-        if (seg.startsWith('<')) return seg;
-        return seg.replace(KICK_EMOTE_REGEX, (match) => {
-            const entry = KICK_EMOTE_MAP.get(match.toLowerCase());
-            if (!entry) return match;
-            return `<img src="${entry.url}" alt="${entry.code}" class="kick-emote" title="${entry.code}" style="height:1.5em;vertical-align:middle;">`;
-        });
-    }).join('');
-
-    return linkify(rendered);
+    if (typeof window.renderKickMessageWithEmotes === 'function') {
+        return window.renderKickMessageWithEmotes(content, KICK_EMOTE_MAP);
+    }
+    return linkify(escapeHtml(content || ''));
 }
 window.renderKickMessage = renderKickMessage;
 
@@ -408,49 +425,10 @@ window.fetchTwitchBadges = function (roomId) {
 };
 
 function parseTwitchEmotes(message, emotes) {
-    if (!emotes) return escapeHtml(message);
-
-    const replacements = [];
-    if (typeof emotes === 'string') {
-        for (const block of emotes.split('/')) {
-            const [id, positions] = block.split(':');
-            if (!positions) continue;
-            for (const pos of positions.split(',')) {
-                const [start, end] = pos.split('-');
-                replacements.push({ id, start: parseInt(start, 10), end: parseInt(end, 10) });
-            }
-        }
-    } else if (typeof emotes === 'object') {
-        for (const [id, positions] of Object.entries(emotes)) {
-            if (!Array.isArray(positions)) continue;
-            for (const pos of positions) {
-                const [start, end] = String(pos).split('-');
-                replacements.push({ id, start: parseInt(start, 10), end: parseInt(end, 10) });
-            }
-        }
+    if (typeof window.renderTwitchMessageWithEmotes === 'function') {
+        return window.renderTwitchMessageWithEmotes(message, emotes);
     }
-
-    replacements.sort((a, b) => a.start - b.start);
-
-    const parts = [];
-    let currentIndex = 0;
-
-    for (const rep of replacements) {
-        if (rep.start >= currentIndex) {
-            if (rep.start > currentIndex) {
-                parts.push(escapeHtml(message.substring(currentIndex, rep.start)));
-            }
-            const safeId = encodeURIComponent(rep.id);
-            const imgUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${safeId}/default/dark/3.0`;
-            parts.push(`<img src="${imgUrl}" class="emote-img chat-emote" alt="emote">`);
-            currentIndex = rep.end + 1;
-        }
-    }
-
-    if (currentIndex < message.length) {
-        parts.push(escapeHtml(message.substring(currentIndex)));
-    }
-    return parts.join('');
+    return linkify(escapeHtml(message || ''));
 }
 
 // ==========================================================================
@@ -927,11 +905,14 @@ function initPlatformListeners() {
         const avatarHtml = shouldRenderChatAvatars() && pic ? `<img class="miniprofilepicture" src="${pic}">` : '';
         const displayUser = escapeHtml(msg.nickname || msg.uniqueId || 'Viewer');
         const userColor = stringToColor(msg.uniqueId || msg.nickname || '');
+        const renderedComment = typeof window.renderTikTokMessageWithEmotes === 'function'
+            ? window.renderTikTokMessageWithEmotes(msg.comment || '')
+            : linkify(escapeHtml(msg.comment || ''));
         appendChatMessage(
             `<div class="tiktok-message chat-msg">
                 ${PLATFORM_SVG.tiktok}
                 ${avatarHtml}
-                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="message-text chat-message-text">${linkify(escapeHtml(msg.comment || ''))}</span>
+                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="message-text chat-message-text">${renderedComment}</span>
             </div>`,
             'TikTok chat: message received'
         );
@@ -990,7 +971,12 @@ function initPlatformListeners() {
         $('#kickPlayerButton').show();
         kickChatReady = true;
         setLiveDot('kickDot', true);
-        if (slug) fetchKickSubBadges(slug);
+        if (slug) {
+            fetchKickSubBadges(slug);
+            if (typeof window.loadKickThirdPartyEmotes === 'function') {
+                window.loadKickThirdPartyEmotes(slug);
+            }
+        }
     });
 
     socket.on('kickDisconnected', (reason) => {
@@ -1001,6 +987,9 @@ function initPlatformListeners() {
         $('#kickPlayerButton').hide();
         if (isKickPlayerShowing) toggleKickPlayer();
         window.currentKickChannel = null;
+        if (typeof window.clearKickThirdPartyEmotes === 'function') {
+            window.clearKickThirdPartyEmotes();
+        }
     });
 
     socket.on('kickChat', (msg) => {
@@ -1021,9 +1010,11 @@ function initPlatformListeners() {
         const color = ensureReadableColor(msg.sender?.color, stringToColor(rawUsername));
         const badgeHtml = renderKickBadges(msg.sender?.badges || msg.badges);
         const messageHtml = renderKickMessage(msg.content);
+        const replyHtml = msg.reply ? renderReplyHeaderHtml(msg.reply.username, msg.reply.content) : '';
 
         appendChatMessage(
-            `<div class="kick-message kick-user-${safeLowerUser}" id="kick-msg-${safeMsgId}">
+            `<div class="kick-message kick-user-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="kick-msg-${safeMsgId}">
+                ${replyHtml}
                 ${PLATFORM_SVG.kick}
                 ${avatarHtml}
                 ${badgeHtml}
@@ -1185,6 +1176,10 @@ function initPlatformListeners() {
 
         if (typeof window.checkTwitchAuthStatus === 'function') window.checkTwitchAuthStatus();
 
+        if (typeof window.loadTwitchThirdPartyEmotes === 'function') {
+            window.loadTwitchThirdPartyEmotes(data.channelName, data.roomId);
+        }
+
         if (data.roomId && data.roomId !== 'null' && data.roomId !== 'undefined') {
             if (typeof window.loadEmotes === 'function') window.loadEmotes(data.roomId);
             window.fetchTwitchBadges(data.roomId);
@@ -1204,6 +1199,9 @@ function initPlatformListeners() {
         stopAdTracker();
         if (typeof window.stopPinnedMessagePolling === 'function') {
             window.stopPinnedMessagePolling();
+        }
+        if (typeof window.clearTwitchThirdPartyEmotes === 'function') {
+            window.clearTwitchThirdPartyEmotes();
         }
         window.currentTwitchChannelName = null;
         window.currentTwitchRoomId = null;
@@ -1233,6 +1231,9 @@ function initPlatformListeners() {
             window.currentTwitchRoomId = tags['room-id'];
             startAdTracker();
             window.fetchTwitchBadges(window.currentTwitchRoomId);
+            if (typeof window.loadTwitchThirdPartyEmotes === 'function') {
+                window.loadTwitchThirdPartyEmotes(window.currentTwitchChannelName || data.channel, window.currentTwitchRoomId);
+            }
         }
 
         const color = ensureReadableColor(tags.color, '#9146FF');
@@ -1253,7 +1254,40 @@ function initPlatformListeners() {
             ? `<img src="${safePic}" class="miniprofilepicture twitch-avatar-img" data-username="${escapeHtml(rawUsername)}" data-username-lower="${escapeHtml(rawUsername.toLowerCase())}" style="border: 2px solid #9146FF !important;">`
             : '';
 
-        const parsedMessage = linkify(parseTwitchEmotes(data.message || '', tags.emotes));
+        const replyParentUser = tags['reply-parent-display-name'] || tags['reply-parent-user-login'] || '';
+        const replyParentBody = unescapeIrcTagValue(tags['reply-parent-msg-body'] || '');
+        const replyHtml = replyParentUser ? renderReplyHeaderHtml(replyParentUser, replyParentBody) : '';
+
+        // Strip Twitch's auto-prepended leading "@replyParent " when a reply banner is already shown
+        let displayMessage = data.message || '';
+        let adjustedEmotes = tags.emotes;
+        if (replyParentUser && displayMessage) {
+            const mentionPrefixRegex = new RegExp(`^@${replyParentUser.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i');
+            const loginPrefixRegex = tags['reply-parent-user-login']
+                ? new RegExp(`^@${String(tags['reply-parent-user-login']).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i')
+                : null;
+            const prefixMatch = displayMessage.match(mentionPrefixRegex) || (loginPrefixRegex && displayMessage.match(loginPrefixRegex));
+            if (prefixMatch && prefixMatch[0].length < displayMessage.length) {
+                const shift = prefixMatch[0].length;
+                displayMessage = displayMessage.slice(shift);
+                if (adjustedEmotes && typeof adjustedEmotes === 'object') {
+                    const shifted = {};
+                    for (const [id, positions] of Object.entries(adjustedEmotes)) {
+                        if (!Array.isArray(positions)) continue;
+                        const nextPos = positions
+                            .map((pos) => {
+                                const [s, e] = String(pos).split('-').map(n => parseInt(n, 10));
+                                return (s >= shift && e >= shift) ? `${s - shift}-${e - shift}` : null;
+                            })
+                            .filter(Boolean);
+                        if (nextPos.length) shifted[id] = nextPos;
+                    }
+                    adjustedEmotes = shifted;
+                }
+            }
+        }
+
+        const parsedMessage = parseTwitchEmotes(displayMessage, adjustedEmotes);
         const safeUserId = escapeHtml(tags['user-id'] || '');
         const safeRoomId = escapeHtml(tags['room-id'] || window.currentTwitchRoomId || '');
         const safeMsgId = escapeHtml(tags.id || '');
@@ -1261,7 +1295,8 @@ function initPlatformListeners() {
         const subMonths = escapeHtml(tags['badge-info']?.subscriber || '');
 
         appendChatMessage(
-            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}" id="twitch-msg-${safeMsgId}">
+            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="twitch-msg-${safeMsgId}">
+                ${replyHtml}
                 ${PLATFORM_SVG.twitch}
                 ${profilePicHtml}
                 ${badgeHtml}<b class="twitch-user-trigger chat-username" style="color: ${color}; cursor: pointer;"

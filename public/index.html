@@ -12,20 +12,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=46">
+    <link rel="stylesheet" href="style.css?v=48">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=46"></script>
-    <script src="js/utils.js?v=46"></script>
-    <script src="js/chat.js?v=46"></script>
-    <script src="js/overlay.js?v=46"></script>
-    <script src="js/platforms.js?v=46"></script>
-    <script src="js/moderation.js?v=46"></script>
-    <script src="js/polls.js?v=46"></script>
-    <script src="js/tabs.js?v=46"></script>
-    <script src="app.js?v=46"></script>
+    <script src="connection.js?v=48"></script>
+    <script src="js/utils.js?v=48"></script>
+    <script src="js/emotes.js?v=48"></script>
+    <script src="js/chat.js?v=48"></script>
+    <script src="js/overlay.js?v=48"></script>
+    <script src="js/platforms.js?v=48"></script>
+    <script src="js/moderation.js?v=48"></script>
+    <script src="js/polls.js?v=48"></script>
+    <script src="js/tabs.js?v=48"></script>
+    <script src="app.js?v=48"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -296,12 +297,28 @@
                             </div>
                             <button id="sendChatBtn" onclick="sendTwitchChat()" style="background: #9146FF; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; flex-shrink: 0;">Send</button>
                         </div>
-                        <!-- Emote Picker Window -->
-                        <div id="emotePicker" class="custom-scrollbar" style="display: none; position: absolute; bottom: calc(100% + 10px); right: 10px; background: #1f1f23; border: 1px solid #444; border-radius: 6px; padding: 10px; width: 300px; max-height: 250px; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 10px rgba(0,0,0,0.5);">
-                            <h4 style="margin: 0 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Channel Emotes</h4>
-                            <div id="channelEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
-                            <h4 style="margin: 15px 0 10px 0; color: #efeff1; font-size: 14px; text-align: left;">Global Emotes</h4>
-                            <div id="globalEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+                        <!-- Emote Picker Window (Twitch + 7TV + BTTV + FFZ) -->
+                        <div id="emotePicker" class="custom-scrollbar" style="display: none; position: absolute; bottom: calc(100% + 10px); right: 10px; background: #1f1f23; border: 1px solid #444; border-radius: 8px; padding: 10px; width: 330px; max-width: 92vw; max-height: 310px; overflow-y: auto; z-index: 2000; box-shadow: 0 -4px 16px rgba(0,0,0,0.6);">
+                            <input type="text" id="emoteSearchInput" class="emote-search-input" placeholder="Search Twitch, 7TV, BTTV, FFZ..." autocomplete="off" oninput="renderFilteredEmotePicker()">
+                            <div class="emote-provider-tabs">
+                                <button type="button" class="emote-tab-btn active" data-provider="all" onclick="setEmotePickerTab('all')">All</button>
+                                <button type="button" class="emote-tab-btn" data-provider="twitch" onclick="setEmotePickerTab('twitch')">Twitch</button>
+                                <button type="button" class="emote-tab-btn" data-provider="7tv" onclick="setEmotePickerTab('7tv')">7TV</button>
+                                <button type="button" class="emote-tab-btn" data-provider="bttv" onclick="setEmotePickerTab('bttv')">BTTV</button>
+                                <button type="button" class="emote-tab-btn" data-provider="ffz" onclick="setEmotePickerTab('ffz')">FFZ</button>
+                            </div>
+                            <div id="emotePickerSections">
+                                <div id="twitchEmotesSection">
+                                    <h4 style="margin: 6px 0 6px 0; color: #efeff1; font-size: 12px; text-align: left;">Channel Emotes</h4>
+                                    <div id="channelEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+                                    <h4 style="margin: 10px 0 6px 0; color: #efeff1; font-size: 12px; text-align: left;">Global Twitch</h4>
+                                    <div id="globalEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+                                </div>
+                                <div id="thirdPartyEmotesSection">
+                                    <h4 id="thirdPartyEmotesHeading" style="margin: 10px 0 6px 0; color: #efeff1; font-size: 12px; text-align: left;">7TV / BTTV / FFZ</h4>
+                                    <div id="thirdPartyEmotesGrid" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -693,6 +693,82 @@ window.sendTwitchChat = function () {
         });
 };
 
+let cachedTwitchChannelEmotes = [];
+let cachedTwitchGlobalEmotes = [];
+let activeEmotePickerTab = 'all';
+
+window.setEmotePickerTab = function (provider) {
+    activeEmotePickerTab = provider || 'all';
+    $('.emote-tab-btn').removeClass('active');
+    $(`.emote-tab-btn[data-provider="${CSS.escape(activeEmotePickerTab)}"]`).addClass('active');
+    window.renderFilteredEmotePicker();
+};
+
+function renderNormalizedEmoteGrid(containerSelector, emotesArray, maxItems = 180) {
+    const container = $(containerSelector);
+    if (!container.length) return;
+    container.empty();
+    if (!emotesArray || emotesArray.length === 0) {
+        container.html('<div style="color: #888; font-size: 11px;">No matching emotes.</div>');
+        return;
+    }
+    const frag = document.createDocumentFragment();
+    const slice = emotesArray.slice(0, maxItems);
+    for (const emote of slice) {
+        const img = document.createElement('img');
+        img.className = 'emote-img';
+        img.src = emote.url;
+        img.title = emote.provider ? `${emote.name} (${emote.provider.toUpperCase()})` : emote.name;
+        img.alt = emote.name;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.onerror = function () { this.style.display = 'none'; };
+        img.addEventListener('click', () => window.insertEmote(emote.name));
+        frag.appendChild(img);
+    }
+    container[0].appendChild(frag);
+    if (emotesArray.length > maxItems) {
+        const note = document.createElement('div');
+        note.style.cssText = 'width:100%;color:#888;font-size:11px;margin-top:4px;';
+        note.textContent = `Showing ${maxItems} of ${emotesArray.length} — type above to search all`;
+        container[0].appendChild(note);
+    }
+}
+
+window.renderFilteredEmotePicker = function () {
+    const query = ($('#emoteSearchInput').val() || '').trim().toLowerCase();
+    const matchesQuery = (em) => !query || String(em.name || '').toLowerCase().includes(query);
+    const showTwitch = activeEmotePickerTab === 'all' || activeEmotePickerTab === 'twitch';
+    const showThirdParty = activeEmotePickerTab !== 'twitch';
+
+    $('#twitchEmotesSection').toggle(showTwitch);
+    $('#thirdPartyEmotesSection').toggle(showThirdParty);
+
+    if (showTwitch) {
+        renderNormalizedEmoteGrid('#channelEmotesGrid', cachedTwitchChannelEmotes.filter(matchesQuery), 120);
+        renderNormalizedEmoteGrid('#globalEmotesGrid', cachedTwitchGlobalEmotes.filter(matchesQuery), 120);
+    }
+
+    if (showThirdParty) {
+        const allThirdParty = typeof window.getThirdPartyEmotesForPicker === 'function'
+            ? window.getThirdPartyEmotesForPicker()
+            : [];
+        const filtered = allThirdParty.filter((em) => {
+            if (activeEmotePickerTab !== 'all' && em.provider !== activeEmotePickerTab) return false;
+            return matchesQuery(em);
+        });
+        const label = activeEmotePickerTab === 'all' ? '7TV / BTTV / FFZ' : activeEmotePickerTab.toUpperCase();
+        $('#thirdPartyEmotesHeading').text(`${label} (${filtered.length})`);
+        renderNormalizedEmoteGrid('#thirdPartyEmotesGrid', filtered, 180);
+    }
+};
+
+window.refreshThirdPartyEmotePicker = function () {
+    if ($('#emotePicker').is(':visible')) {
+        window.renderFilteredEmotePicker();
+    }
+};
+
 window.toggleEmotePicker = function () {
     const picker = $('#emotePicker');
     if (picker.is(':visible')) {
@@ -702,33 +778,15 @@ window.toggleEmotePicker = function () {
         if (!emotesLoaded && window.currentTwitchRoomId && window.currentTwitchRoomId !== 'null') {
             window.loadEmotes(window.currentTwitchRoomId);
         }
+        window.renderFilteredEmotePicker();
+        $('#emoteSearchInput').focus();
     }
 };
 
-function renderEmoteGrid(containerSelector, emotesArray) {
-    const container = $(containerSelector);
-    container.empty();
-    if (!emotesArray || emotesArray.length === 0) {
-        container.html('<div style="color: #aaa; font-size: 12px;">No emotes found.</div>');
-        return;
-    }
-    const frag = document.createDocumentFragment();
-    for (const emote of emotesArray) {
-        const img = document.createElement('img');
-        img.className = 'emote-img';
-        img.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(emote.id)}/default/dark/2.0`;
-        img.title = emote.name;
-        img.alt = emote.name;
-        img.loading = 'lazy';
-        img.onerror = function () { this.style.display = 'none'; };
-        img.addEventListener('click', () => window.insertEmote(emote.name));
-        frag.appendChild(img);
-    }
-    container[0].appendChild(frag);
-}
-
 window.loadEmotes = function (broadcasterId) {
     if (!broadcasterId || broadcasterId === 'null' || broadcasterId === 'undefined') {
+        cachedTwitchChannelEmotes = [];
+        cachedTwitchGlobalEmotes = [];
         $('#channelEmotesGrid, #globalEmotesGrid').html('<div style="color: #aaa; font-size: 12px;">No channel connected.</div>');
         return;
     }
@@ -738,11 +796,19 @@ window.loadEmotes = function (broadcasterId) {
         .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
         .then(data => {
             if (data.error && !data.channelEmotes && !data.globalEmotes) throw new Error(data.error);
-            renderEmoteGrid('#channelEmotesGrid', data.channelEmotes || []);
-            renderEmoteGrid('#globalEmotesGrid', data.globalEmotes || []);
+            const mapTwitch = (arr) => (Array.isArray(arr) ? arr : []).map((e) => ({
+                name: e.name,
+                url: `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(e.id)}/default/dark/2.0`,
+                provider: 'twitch'
+            }));
+            cachedTwitchChannelEmotes = mapTwitch(data.channelEmotes);
+            cachedTwitchGlobalEmotes = mapTwitch(data.globalEmotes);
             emotesLoaded = true;
+            window.renderFilteredEmotePicker();
         })
         .catch(err => {
+            cachedTwitchChannelEmotes = [];
+            cachedTwitchGlobalEmotes = [];
             $('#channelEmotesGrid').empty().append($('<div style="color:#ff5555;font-size:12px;">').text(`Failed to load emotes: ${err.message}`));
             $('#globalEmotesGrid').empty();
         });

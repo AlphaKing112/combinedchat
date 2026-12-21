@@ -154,7 +154,7 @@ a:hover {
     vertical-align: middle;
 }
 
-.chatcontainer div {
+.chatcontainer > div {
     display: block;
     flex-shrink: 0;
     background: rgba(40,44,60,0.85);
@@ -167,9 +167,46 @@ a:hover {
     font-size: 1em;
     line-height: 1.4;
 }
-.chatcontainer div:hover {
+.chatcontainer > div:hover {
     background: #2c2f4a;
     box-shadow: 0 2px 12px #58a6ff33;
+}
+
+/* Reply context bar (Twitch & Kick replies in chat + OBS) */
+.chat-reply-header {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78em;
+    line-height: 1.25;
+    margin-bottom: 4px;
+    padding-left: 2px;
+    color: #9aa2bc;
+    opacity: 0.92;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.chat-reply-arrow {
+    color: #7c85a6;
+    font-size: 0.95em;
+    flex-shrink: 0;
+}
+.chat-reply-user {
+    color: #b794ff;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+.kick-message .chat-reply-user {
+    color: #7bff4d;
+}
+.chat-reply-preview {
+    color: #9aa2bc;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
 }
 
 .chatcontainer b {
@@ -978,6 +1015,67 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 }
 .emote-img.chat-emote:hover {
     background: transparent;
+}
+
+/* 7TV / FFZ zero-width emote stacking */
+.zero-width-emote-stack {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    vertical-align: -0.34em;
+    margin: 0 0.08em;
+    line-height: 1;
+}
+.zero-width-emote-stack > .chat-emote {
+    grid-area: 1 / 1;
+    vertical-align: middle;
+    margin: 0;
+}
+.zero-width-emote-stack > .zero-width-overlay {
+    pointer-events: none;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+/* Upgraded Emote Picker Search & Provider Tabs */
+.emote-search-input {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 6px 10px !important;
+    margin: 0 0 8px 0 !important;
+    font-size: 13px !important;
+    border-radius: 6px !important;
+    border: 1px solid #3a3d52 !important;
+    background: #14151d !important;
+    color: #efeff1 !important;
+    box-sizing: border-box !important;
+}
+.emote-provider-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.emote-tab-btn {
+    flex: 1;
+    background: #2b2d3b;
+    color: #b5bad0;
+    border: 1px solid #3b3e52;
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.emote-tab-btn:hover {
+    background: #383b4e;
+    color: #ffffff;
+}
+.emote-tab-btn.active {
+    background: #9146FF;
+    border-color: #9146FF;
+    color: #ffffff;
 }
 .emote-img:hover {
     background: #444;

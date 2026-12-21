@@ -242,8 +242,59 @@ function applyDynamicOverlaySettings(newSettings) {
             padding: 0 !important;
             cursor: default !important;
         }
+        .zero-width-emote-stack {
+            position: relative !important;
+            display: inline-grid !important;
+            place-items: center !important;
+            vertical-align: -0.34em !important;
+            margin: 0 0.08em !important;
+            line-height: 1 !important;
+        }
+        .zero-width-emote-stack > .chat-emote {
+            grid-area: 1 / 1 !important;
+            vertical-align: middle !important;
+            margin: 0 !important;
+        }
+        .zero-width-emote-stack > .zero-width-overlay {
+            pointer-events: none !important;
+            max-width: 100% !important;
+            object-fit: contain !important;
+        }
         .eventcontainer b, .eventcontainer span, .eventcontainer .chat-message-text {
             text-shadow: ${shadow} !important;
+        }
+        .eventcontainer .chat-reply-header {
+            display: flex !important;
+            align-items: center !important;
+            gap: 0.3em !important;
+            font-size: 0.74em !important;
+            line-height: 1.25 !important;
+            margin-bottom: 0.2em !important;
+            opacity: 0.88 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+        }
+        .eventcontainer .chat-reply-arrow {
+            color: #c7cde0 !important;
+            flex-shrink: 0 !important;
+        }
+        .eventcontainer .chat-reply-user {
+            color: #c4a7ff !important;
+            font-weight: 700 !important;
+            flex-shrink: 0 !important;
+        }
+        .eventcontainer .kick-message .chat-reply-user {
+            color: #7bff4d !important;
+        }
+        .eventcontainer .chat-reply-preview {
+            color: #d0d5e6 !important;
+            font-weight: 500 !important;
+            opacity: 0.85 !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+            min-width: 0 !important;
         }
         ${cardCss}
         .kick-gifted-sub, .kick-gifted-sub-item {
@@ -427,7 +478,8 @@ function renderOverlayLivePreview(settings) {
             <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster" onerror="this.style.display='none'"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod" onerror="this.style.display='none'"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super clean now!</span>
         </div>
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#53FC18')}">
-            <span style="${iconStyle}">${PLATFORM_SVG.kick}</span>${avatarHtml('#16a34a', 'K')}<b class="chat-username" style="color:#53FC18;text-shadow:${shadow};">KickViewer:</b><span style="${textStyle}">Logos and badges are razor sharp</span>
+            <span class="chat-reply-header" style="text-shadow:${shadow};"><span class="chat-reply-arrow">↩</span><span class="chat-reply-user" style="color:#7bff4d;">@Lazesk</span><span class="chat-reply-preview">Chat overlay looks super clean now!</span></span>
+            <span style="${iconStyle}">${PLATFORM_SVG.kick}</span>${avatarHtml('#16a34a', 'K')}<b class="chat-username" style="color:#53FC18;text-shadow:${shadow};">KickViewer:</b><span style="${textStyle}">Logos, badges &amp; replies are razor sharp</span>
         </div>
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#FE2C55')}">
             <span style="${iconStyle}">${PLATFORM_SVG.tiktok}</span>${avatarHtml('#FE2C55', 'T')}<b class="chat-username" style="color:#ff7aa2;text-shadow:${shadow};">TikTokFan:</b><span style="${textStyle}">W stream 🔥</span>
