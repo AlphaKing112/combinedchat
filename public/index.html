@@ -11,21 +11,21 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto&family=Outfit&family=Poppins&family=Nunito&family=Montserrat&family=Oswald&family=Bebas+Neue&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=42">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Roboto:wght@500;700&family=Outfit:wght@500;700&family=Poppins:wght@500;700&family=Nunito:wght@600;700&family=Montserrat:wght@600;700&family=Oswald:wght@500;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=43">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=42"></script>
-    <script src="js/utils.js?v=42"></script>
-    <script src="js/chat.js?v=42"></script>
-    <script src="js/overlay.js?v=42"></script>
-    <script src="js/platforms.js?v=42"></script>
-    <script src="js/moderation.js?v=42"></script>
-    <script src="js/polls.js?v=42"></script>
-    <script src="js/tabs.js?v=42"></script>
-    <script src="app.js?v=42"></script>
+    <script src="connection.js?v=43"></script>
+    <script src="js/utils.js?v=43"></script>
+    <script src="js/chat.js?v=43"></script>
+    <script src="js/overlay.js?v=43"></script>
+    <script src="js/platforms.js?v=43"></script>
+    <script src="js/moderation.js?v=43"></script>
+    <script src="js/polls.js?v=43"></script>
+    <script src="js/tabs.js?v=43"></script>
+    <script src="app.js?v=43"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -47,17 +47,20 @@
             <div class="head">
                 <h1>Combined Chat Reader</h1>
                 <div id="liveStatusContainer" style="display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px;">
-                    <div id="tiktokLiveStatus" style="display:flex;align-items:center;gap:6px;">
+                    <div id="tiktokLiveStatus" class="header-status-pill">
                         <span class="live-dot" id="tiktokDot"></span>
-                        <span style="font-size:1em;">TikTok</span>
+                        <svg class="header-platform-icon" viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="116" fill="#0B0B10"/><rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="14"/><g transform="translate(96, 76) scale(0.71)"><path fill="#25F4EE" transform="translate(-16, -12)" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/><path fill="#FE2C55" transform="translate(16, 12)" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/><path fill="#FFFFFF" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/></g></svg>
+                        <span>TikTok</span>
                     </div>
-                    <div id="kickLiveStatus" style="display:flex;align-items:center;gap:6px;">
+                    <div id="kickLiveStatus" class="header-status-pill">
                         <span class="live-dot" id="kickDot"></span>
-                        <span style="font-size:1em;">Kick</span>
+                        <svg class="header-platform-icon" viewBox="0 0 256 256" aria-hidden="true"><rect x="4" y="4" width="248" height="248" rx="58" fill="#0B0E0F"/><rect x="9" y="9" width="238" height="238" rx="53" fill="none" stroke="rgba(83,252,24,0.45)" stroke-width="10"/><path fill="#53FC18" d="M65 51h42v35h21V68.5h21V51h42v49h-21v17.5h-21v21h21V156h21v49h-42v-17.5h-21V170h-21v35H65V51z"/></svg>
+                        <span>Kick</span>
                     </div>
-                    <div id="twitchLiveStatus" style="display:flex;align-items:center;gap:6px; position:relative;">
+                    <div id="twitchLiveStatus" class="header-status-pill" style="position:relative;">
                         <span class="live-dot" id="twitchDot"></span>
-                        <span style="font-size:1em;">Twitch</span>
+                        <svg class="header-platform-icon" viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="116" fill="#9146FF"/><rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="14"/><g transform="translate(82, 82) scale(0.68)"><path fill="#FFFFFF" d="M120.8 0 24.3 91.4V420.6H140.1V512l96.5-91.4h77.3L487.7 256V0z"/><rect x="236" y="102" width="48" height="128" rx="10" fill="#9146FF"/><rect x="348" y="102" width="48" height="128" rx="10" fill="#9146FF"/></g></svg>
+                        <span>Twitch</span>
                     </div>
                 </div>
             </div>
@@ -83,36 +86,62 @@
                     </div>
                     <div id="overlayUrlBox" onclick="copyOverlayUrl()" title="Click to copy" style="display: none; margin-bottom: 14px; background: #0d0f18; border-radius: 6px; padding: 10px 14px; font-size: 0.82em; color: #58a6ff; word-break: break-all; border: 1px solid #333; cursor: pointer;"></div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                        <!-- Column 1: Colors -->
+                    <!-- Live Overlay Preview -->
+                    <div class="overlay-preview-shell">
+                        <div class="overlay-preview-label">Live Preview (updates OBS in real time)</div>
+                        <div id="overlayLivePreview"></div>
+                    </div>
+
+                    <div class="overlay-controls-grid">
+                        <!-- Column 1: Colors & Style -->
                         <div>
                             <div style="margin-bottom: 12px;">
-                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Background Color</label>
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Message Style</label>
+                                <select id="overlayCardStyle" onchange="updateBgColorFromToggle(); saveOverlaySettings();" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="transparent">Transparent (Clean Text)</option>
+                                    <option value="glass" selected>Glass Cards (Platform Accent)</option>
+                                    <option value="pills">Compact Pills</option>
+                                    <option value="solid">Solid Cards</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-bottom: 12px;">
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Card Background Color</label>
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <input type="color" id="overlayBgColor" value="#18171c" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayBgColorHex').value = this.value; saveOverlaySettings();">
-                                    <input type="text" id="overlayBgColorHex" value="#18171c" placeholder="#18171c" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayBgColor').value = this.value;} saveOverlaySettings();">
+                                    <input type="color" id="overlayBgColor" value="#141622" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayBgColorHex').value = this.value; saveOverlaySettings();">
+                                    <input type="text" id="overlayBgColorHex" value="#141622" placeholder="#141622" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayBgColor').value = this.value;} saveOverlaySettings();">
                                 </div>
                                 <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px;">
-                                    <input type="checkbox" id="overlayTransparent" style="width:14px;height:14px;cursor:pointer;" onchange="updateBgColorFromToggle(); saveOverlaySettings();">
+                                    <input type="checkbox" id="overlayTransparent" style="width:14px;height:14px;cursor:pointer;" onchange="document.getElementById('overlayCardStyle').value = this.checked ? 'transparent' : 'glass'; updateBgColorFromToggle(); saveOverlaySettings();">
                                     <span style="color: #aaa; font-size: 0.85em;">Transparent Background</span>
                                 </label>
                             </div>
 
-                            <div>
+                            <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Text Color</label>
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <input type="color" id="overlayFontColor" value="#e3e5eb" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayFontColorHex').value = this.value; saveOverlaySettings();">
-                                    <input type="text" id="overlayFontColorHex" value="#e3e5eb" placeholder="#e3e5eb" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayFontColor').value = this.value;} saveOverlaySettings();">
+                                    <input type="color" id="overlayFontColor" value="#ffffff" style="width: 40px; height: 32px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0;" oninput="document.getElementById('overlayFontColorHex').value = this.value; saveOverlaySettings();">
+                                    <input type="text" id="overlayFontColorHex" value="#ffffff" placeholder="#ffffff" style="width: 100%; min-width: 0; padding: 6px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){document.getElementById('overlayFontColor').value = this.value;} saveOverlaySettings();">
                                 </div>
+                            </div>
+
+                            <div>
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Text Outline / Shadow</label>
+                                <select id="overlayTextShadow" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="crisp" selected>Crisp Outline (Recommended)</option>
+                                    <option value="heavy">Heavy Outline (Bright IRL)</option>
+                                    <option value="soft">Soft Drop Shadow</option>
+                                    <option value="none">None</option>
+                                </select>
                             </div>
                         </div>
 
-                        <!-- Column 2: Typography -->
+                        <!-- Column 2: Typography & Visibility -->
                         <div>
                             <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font</label>
                                 <select id="overlayFont" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                                    <option value="Inter, sans-serif" style="font-family: Inter, sans-serif;">Inter</option>
+                                    <option value="'Inter', sans-serif" style="font-family: 'Inter', sans-serif;">Inter</option>
                                     <option value="'Roboto', sans-serif" style="font-family: 'Roboto', sans-serif;">Roboto</option>
                                     <option value="'Outfit', sans-serif" style="font-family: 'Outfit', sans-serif;">Outfit</option>
                                     <option value="'Poppins', sans-serif" style="font-family: 'Poppins', sans-serif;">Poppins</option>
@@ -124,7 +153,7 @@
                                 </select>
                             </div>
 
-                            <div>
+                            <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font Size</label>
                                 <select id="overlayFontSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
                                     <option value="0.9em">Small</option>
@@ -136,7 +165,7 @@
                                 </select>
                             </div>
 
-                            <div style="margin-top: 12px;">
+                            <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
                                 <select id="overlayAnimation" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
                                     <option value="">No animation</option>
@@ -152,7 +181,7 @@
                                 </select>
                             </div>
 
-                            <div style="margin-top: 12px;">
+                            <div>
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Message Disappear (secs)</label>
                                 <select id="overlayDisappear" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
                                     <option value="0">Never</option>
@@ -162,21 +191,16 @@
                                     <option value="120">2 minutes</option>
                                 </select>
                             </div>
-
-                            <div style="margin-top: 12px;">
-                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                                    <input type="checkbox" id="overlayShowChats" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
-                                    <span style="color: #aaa; font-size: 0.85em;">Show Text Chats</span>
-                                </label>
-                            </div>
-
-                            <div style="margin-top: 12px;">
-                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                                    <input type="checkbox" id="overlayHideBots" checked style="width:14px;height:14px;cursor:pointer;" onchange="saveOverlaySettings()">
-                                    <span style="color: #aaa; font-size: 0.85em;">Hide Bot Messages</span>
-                                </label>
-                            </div>
                         </div>
+                    </div>
+
+                    <div class="overlay-toggles-grid">
+                        <label><input type="checkbox" id="overlayShowPlatformIcons" checked onchange="saveOverlaySettings()"><span>Show Platform Logos</span></label>
+                        <label><input type="checkbox" id="overlayShowBadges" checked onchange="saveOverlaySettings()"><span>Show Chat Badges</span></label>
+                        <label><input type="checkbox" id="overlayShowAvatars" onchange="saveOverlaySettings()"><span>Show Avatars</span></label>
+                        <label><input type="checkbox" id="overlayTopFade" checked onchange="saveOverlaySettings()"><span>Top Edge Fade</span></label>
+                        <label><input type="checkbox" id="overlayShowChats" checked onchange="saveOverlaySettings()"><span>Show Text Chats</span></label>
+                        <label><input type="checkbox" id="overlayHideBots" checked onchange="saveOverlaySettings()"><span>Hide Bot Messages</span></label>
                     </div>
                 </div>
             </div>

@@ -7,11 +7,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OBS Overlay</title>
 
-    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=43">
 
     <style>
         body {
             min-width: 200px !important;
+            background: transparent !important;
         }
 
         .usernamelink {
@@ -31,10 +35,11 @@
             background: transparent !important;
             overflow-y: hidden !important;
             box-sizing: border-box;
+            justify-content: flex-start !important;
         }
 
-        .eventcontainer > div {
-            margin-top: 5px;
+        .eventcontainer > :first-child {
+            margin-top: auto !important;
         }
     </style>
 
@@ -46,12 +51,12 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
     <!-- Lightweight overlay-only script bundle (skips dashboard tabs, polls modal, and moderation) -->
-    <script src="connection.js?v=42"></script>
-    <script src="js/utils.js?v=42"></script>
-    <script src="js/chat.js?v=42"></script>
-    <script src="js/overlay.js?v=42"></script>
-    <script src="js/platforms.js?v=42"></script>
-    <script src="app.js?v=42"></script>
+    <script src="connection.js?v=43"></script>
+    <script src="js/utils.js?v=43"></script>
+    <script src="js/chat.js?v=43"></script>
+    <script src="js/overlay.js?v=43"></script>
+    <script src="js/platforms.js?v=43"></script>
+    <script src="app.js?v=43"></script>
 </head>
 
 <body>

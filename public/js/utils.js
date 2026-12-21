@@ -51,15 +51,51 @@ function sanitizeCssColor(color, fallback = '#9146FF') {
 window.sanitizeCssColor = sanitizeCssColor;
 
 // Inline SVG fallback for Kick avatars (replaces non-existent kick-logo.png)
-const INLINE_KICK_FALLBACK_SVG = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='128' fill='%23161822'/%3E%3Cpath fill='%2353fc18' d='M56 32h48v56h48V32h48v56h-48v56h48v80h-48v-56h-48v56H56V32z'/%3E%3C/svg%3E";
+const INLINE_KICK_FALLBACK_SVG = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='128' fill='%230B0E0F'/%3E%3Cpath fill='%2353FC18' d='M65 51h42v35h21V68.5h21V51h42v49h-21v17.5h-21v21h21V156h21v49h-42v-17.5h-21V170h-21v35H65V51z'/%3E%3C/svg%3E";
 window.INLINE_KICK_FALLBACK_SVG = INLINE_KICK_FALLBACK_SVG;
 
+// High-contrast rounded-badge brand SVGs sized proportionally via CSS em units
 const PLATFORM_SVG = {
-    tiktok: '<svg class="platform-icon" viewBox="0 0 448 512"><path fill="#FFFFFF" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0l88 0a121.2 121.2 0 0 0 1.9 22.2h0A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/></svg>',
-    kick: '<svg class="platform-icon" viewBox="0 0 256 256"><path fill="#53fc18" d="M56 32h48v56h48V32h48v56h-48v56h48v80h-48v-56h-48v56H56V32z"/></svg>',
-    twitch: '<svg class="platform-icon" viewBox="0 0 512 512"><path fill="#FFFFFF" d="M91.9 36.6h357.2v201.2l-77.2 73-15.1 14.3-30 14.3-58 14.3H236.6l-77.3 73.1v-73.1H91.9z"/><path fill="#9146FF" d="M391.2 103.5H352.5v109.7h38.6zM285 103H246.4V212.8H285zM120.8 0 24.3 91.4V420.6H140.1V512l96.5-91.4h77.3L487.7 256V0zM449.1 237.8l-77.2 73-15.1 14.3-30 14.3-58 14.3H236.6l-77.3 73.1v-73.1H91.9V36.6h357.2z"/></svg>'
+    tiktok: '<svg class="platform-icon platform-icon-tiktok" viewBox="0 0 512 512" aria-label="TikTok"><rect x="8" y="8" width="496" height="496" rx="116" fill="#0B0B10"/><rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="14"/><g transform="translate(96, 76) scale(0.71)"><path fill="#25F4EE" transform="translate(-16, -12)" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/><path fill="#FE2C55" transform="translate(16, 12)" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/><path fill="#FFFFFF" d="M448 209.9a210.1 210.1 0 0 1-122.8-39.3V349.4A162.6 162.6 0 1 1 185 188.3V278.2a74.6 74.6 0 1 0 52.2 71.2V0h88a121.2 121.2 0 0 0 1.9 22.2A122.2 122.2 0 0 0 381 102.4a121.4 121.4 0 0 0 67 20.1z"/></g></svg>',
+    kick: '<svg class="platform-icon platform-icon-kick" viewBox="0 0 256 256" aria-label="Kick"><rect x="4" y="4" width="248" height="248" rx="58" fill="#0B0E0F"/><rect x="9" y="9" width="238" height="238" rx="53" fill="none" stroke="rgba(83,252,24,0.45)" stroke-width="10"/><path fill="#53FC18" d="M65 51h42v35h21V68.5h21V51h42v49h-21v17.5h-21v21h21V156h21v49h-42v-17.5h-21V170h-21v35H65V51z"/></svg>',
+    twitch: '<svg class="platform-icon platform-icon-twitch" viewBox="0 0 512 512" aria-label="Twitch"><rect x="8" y="8" width="496" height="496" rx="116" fill="#9146FF"/><rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="14"/><g transform="translate(82, 82) scale(0.68)"><path fill="#FFFFFF" d="M120.8 0 24.3 91.4V420.6H140.1V512l96.5-91.4h77.3L487.7 256V0z"/><rect x="236" y="102" width="48" height="128" rx="10" fill="#9146FF"/><rect x="348" y="102" width="48" height="128" rx="10" fill="#9146FF"/></g></svg>'
 };
 window.PLATFORM_SVG = PLATFORM_SVG;
+
+// Lift overly dark hex username colors so names remain readable on dark/transparent overlays
+function ensureReadableColor(color, fallback = '#9146FF') {
+    const clean = sanitizeCssColor(color, fallback);
+    const hexMatch = clean.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+    if (!hexMatch) return clean;
+
+    let hex = hexMatch[1];
+    if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+
+    // Perceived luminance (Rec. 709)
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (lum >= 0.32) return clean;
+
+    // Convert RGB -> HSL and lift lightness cleanly to 68% while preserving hue
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    const l = (max + min) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (d !== 0) {
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+        else if (max === g) h = ((b - r) / d + 2) * 60;
+        else h = ((r - g) / d + 4) * 60;
+    }
+    const boostedS = Math.round(Math.max(s * 100, d === 0 ? 0 : 65));
+    return `hsl(${Math.round(h)}, ${boostedS}%, 68%)`;
+}
+window.ensureReadableColor = ensureReadableColor;
 
 // Convert URLs inside already-escaped HTML (only in text nodes outside HTML tags) into clickable links
 function linkify(html) {

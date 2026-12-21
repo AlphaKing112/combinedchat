@@ -29,9 +29,9 @@ function scheduleDisappearIfConfigured($node) {
     const secs = window.settings && window.settings.disappear ? parseInt(window.settings.disappear, 10) : 0;
     if (secs > 0) {
         setTimeout(() => {
-            $node.animate({ opacity: 0, height: 0, padding: 0, margin: 0, border: 0 }, 500, function () {
-                $(this).remove();
-            });
+            if (!$node || !$node.length) return;
+            $node.addClass('chat-msg-exiting');
+            setTimeout(() => $node.remove(), 480);
         }, secs * 1000);
     }
 }

@@ -227,7 +227,7 @@ function fetchKickSubBadges(channelSlug) {
 
 function renderKickBadges(badges) {
     if (!Array.isArray(badges) || !badges.length) return '';
-    return badges.map((b) => {
+    const imgs = badges.map((b) => {
         const badgeType = (b.type || b.name || '').toLowerCase();
         let src = b.icon_url || b.url || b.iconUrl || b.badge_url || b.active_badge?.url || b.badge?.url || b.image_url || b.src;
 
@@ -250,8 +250,9 @@ function renderKickBadges(badges) {
         const safeSrc = sanitizeUrl(src);
         if (!safeSrc) return '';
         const badgeTitle = escapeHtml(b.title || b.name || b.text || (b.count ? `${b.count}-Month Subscriber` : badgeType));
-        return `<img src="${safeSrc}" alt="${badgeTitle}" class="kick-badge" title="${badgeTitle}" style="height:1.2em;vertical-align:middle;margin-right:3px;">`;
+        return `<img src="${safeSrc}" alt="${badgeTitle}" class="kick-badge" title="${badgeTitle}">`;
     }).join('');
+    return imgs ? `<span class="chat-badges">${imgs}</span>` : '';
 }
 
 function connectKickChannel(rawInput) {
@@ -288,27 +289,27 @@ function connectKickChannel(rawInput) {
 // 2. TWITCH BADGES (O(1) Indexed Map) & EMOTES
 // ==========================================================================
 const DEFAULT_TWITCH_BADGES = {
-    broadcaster: 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309d08001a0/1',
-    moderator: 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/1',
-    vip: 'https://static-cdn.jtvnw.net/badges/v1/b817aba4-fad8-49e2-b88a-7cc744dfa6ec/1',
-    subscriber: 'https://static-cdn.jtvnw.net/badges/v1/5884558c-5cad-4ad3-92d6-a9ce79ab7904/1',
-    founder: 'https://static-cdn.jtvnw.net/badges/v1/09d93036-e7ce-431c-9a9e-7044297133f2/1',
-    partner: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/1',
-    verified: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/1',
-    turbo: 'https://static-cdn.jtvnw.net/badges/v1/bd444ec6-8f34-4bf9-9f4f-2af34d38767c/1',
-    prime: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/1',
-    premium: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/1',
-    artist: 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/1',
-    'artist-badge': 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/1',
-    'sub-gifter': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/1',
-    'sub-gift-leader': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/1',
-    bits: 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/1',
-    'bits-leader': 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/1',
-    staff: 'https://static-cdn.jtvnw.net/badges/v1/d97c37bd-a6f5-4c38-8f57-4e4bef889344/1',
-    admin: 'https://static-cdn.jtvnw.net/badges/v1/9ef7e029-4ce3-4d69-94b7-d15e10034a78/1',
-    global_mod: 'https://static-cdn.jtvnw.net/badges/v1/9384c43f-4ce7-4e94-b2a1-358079010049/1',
-    no_video: 'https://static-cdn.jtvnw.net/badges/v1/1b58535b-16bb-49e3-8556-9a259c40391d/1',
-    no_audio: 'https://static-cdn.jtvnw.net/badges/v1/aef2cd08-f292-42c6-832a-f14f2974c335/1'
+    broadcaster: 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309d08001a0/3',
+    moderator: 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3',
+    vip: 'https://static-cdn.jtvnw.net/badges/v1/b817aba4-fad8-49e2-b88a-7cc744dfa6ec/3',
+    subscriber: 'https://static-cdn.jtvnw.net/badges/v1/5884558c-5cad-4ad3-92d6-a9ce79ab7904/3',
+    founder: 'https://static-cdn.jtvnw.net/badges/v1/09d93036-e7ce-431c-9a9e-7044297133f2/3',
+    partner: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/3',
+    verified: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/3',
+    turbo: 'https://static-cdn.jtvnw.net/badges/v1/bd444ec6-8f34-4bf9-9f4f-2af34d38767c/3',
+    prime: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/3',
+    premium: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/3',
+    artist: 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/3',
+    'artist-badge': 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/3',
+    'sub-gifter': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/3',
+    'sub-gift-leader': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/3',
+    bits: 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/3',
+    'bits-leader': 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/3',
+    staff: 'https://static-cdn.jtvnw.net/badges/v1/d97c37bd-a6f5-4c38-8f57-4e4bef889344/3',
+    admin: 'https://static-cdn.jtvnw.net/badges/v1/9ef7e029-4ce3-4d69-94b7-d15e10034a78/3',
+    global_mod: 'https://static-cdn.jtvnw.net/badges/v1/9384c43f-4ce7-4e94-b2a1-358079010049/3',
+    no_video: 'https://static-cdn.jtvnw.net/badges/v1/1b58535b-16bb-49e3-8556-9a259c40391d/3',
+    no_audio: 'https://static-cdn.jtvnw.net/badges/v1/aef2cd08-f292-42c6-832a-f14f2974c335/3'
 };
 
 let twitchBadgeIndex = { roomId: null, channel: new Map(), global: new Map() };
@@ -326,7 +327,8 @@ function indexBadgeList(list) {
         let firstUrl = null;
 
         for (const v of set.versions) {
-            const url = v.image_url_1x || v.image_url_2x || v.image_url_4x || v.image_url;
+            // Prefer HiDPI 4x / 2x badges so OBS overlays stay razor-sharp at large font sizes
+            const url = v.image_url_4x || v.image_url_2x || v.image_url_1x || v.image_url;
             if (!url) continue;
             if (!firstUrl) firstUrl = url;
             exact.set(String(v.id), url);
@@ -371,9 +373,9 @@ window.fetchTwitchBadges = function (roomId) {
         return;
     }
 
-    // Seed immediately from localStorage once (never re-parsed on every message)
+    // Seed immediately from localStorage once (v2 key ensures HiDPI 4x badge URLs)
     try {
-        const cached = localStorage.getItem('twitch_badges_' + roomId);
+        const cached = localStorage.getItem('twitch_badges_v2_' + roomId);
         if (cached) {
             const parsed = JSON.parse(cached);
             twitchBadgeIndex = {
@@ -382,7 +384,7 @@ window.fetchTwitchBadges = function (roomId) {
                 global: indexBadgeList(parsed.globalBadges)
             };
         } else if (twitchBadgeIndex.global.size === 0) {
-            const cachedGlobal = localStorage.getItem('twitch_global_badges');
+            const cachedGlobal = localStorage.getItem('twitch_global_badges_v2');
             if (cachedGlobal) {
                 twitchBadgeIndex.global = indexBadgeList(JSON.parse(cachedGlobal));
             }
@@ -398,9 +400,9 @@ window.fetchTwitchBadges = function (roomId) {
                 global: indexBadgeList(badges.globalBadges)
             };
             try {
-                localStorage.setItem('twitch_badges_' + roomId, JSON.stringify(badges));
+                localStorage.setItem('twitch_badges_v2_' + roomId, JSON.stringify(badges));
                 if (badges.globalBadges?.length) {
-                    localStorage.setItem('twitch_global_badges', JSON.stringify(badges.globalBadges));
+                    localStorage.setItem('twitch_global_badges_v2', JSON.stringify(badges.globalBadges));
                 }
             } catch (e) {}
         })
@@ -441,8 +443,8 @@ function parseTwitchEmotes(message, emotes) {
                 parts.push(escapeHtml(message.substring(currentIndex, rep.start)));
             }
             const safeId = encodeURIComponent(rep.id);
-            const imgUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${safeId}/default/dark/1.0`;
-            parts.push(`<img src="${imgUrl}" class="emote-img" style="vertical-align: middle; height: 28px;" alt="emote">`);
+            const imgUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${safeId}/default/dark/3.0`;
+            parts.push(`<img src="${imgUrl}" class="emote-img chat-emote" alt="emote">`);
             currentIndex = rep.end + 1;
         }
     }
@@ -728,7 +730,7 @@ function handleTikTokEventLive(typeEvent, data) {
                 `<div class="tiktok-message gift-msg">
                     ${PLATFORM_SVG.tiktok}
                     <img class="miniprofilepicture" src="${pic}">
-                    <b style="color: ${userColor}">${displayUser}:</b> <span>💎 [GIFT] sent ${dc} diamonds</span>
+                    <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text">💎 [GIFT] sent ${dc} diamonds</span>
                 </div>`
             );
         }
@@ -737,7 +739,7 @@ function handleTikTokEventLive(typeEvent, data) {
             `<div class="tiktok-message like-msg">
                 ${PLATFORM_SVG.tiktok}
                 <img class="miniprofilepicture" src="${pic}">
-                <b style="color: ${userColor}">${displayUser}:</b> <span style="color: red;">❤️ liked the stream</span>
+                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text" style="color: #ff6b81;">❤️ liked the stream</span>
             </div>`
         );
     } else if (typeEvent === ENUM_TYPE_ACTION.SHARE_FOLLOW) {
@@ -745,7 +747,7 @@ function handleTikTokEventLive(typeEvent, data) {
             `<div class="tiktok-message follow-msg">
                 ${PLATFORM_SVG.tiktok}
                 <img class="miniprofilepicture" src="${pic}">
-                <b style="color: ${userColor}">${displayUser}:</b> <span>🤝 shared or followed</span>
+                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text">🤝 shared or followed</span>
             </div>`
         );
     }
@@ -924,7 +926,7 @@ function initPlatformListeners() {
             `<div class="tiktok-message chat-msg">
                 ${PLATFORM_SVG.tiktok}
                 <img class="miniprofilepicture" src="${pic}">
-                <b style="color: ${userColor}">${displayUser}:</b> <span class="message-text">${linkify(escapeHtml(msg.comment || ''))}</span>
+                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="message-text chat-message-text">${linkify(escapeHtml(msg.comment || ''))}</span>
             </div>`,
             'TikTok chat: message received'
         );
@@ -968,7 +970,7 @@ function initPlatformListeners() {
             `<div class="tiktok-message join-msg">
                 ${PLATFORM_SVG.tiktok}
                 <img class="miniprofilepicture" src="${pic}">
-                <b style="color: ${userColor}">${displayUser}:</b> <span style="color: #00ff00;">🚪 joined the chat</span>
+                <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="chat-message-text" style="color: #4ade80;">🚪 joined the chat</span>
             </div>`
         );
     });
@@ -1007,7 +1009,7 @@ function initPlatformListeners() {
         const safeMsgId = escapeHtml(msgId);
         const rawPic = msg.sender?.profile_picture || msg.sender?.profilePic || msg.sender?.profile_picture_url || INLINE_KICK_FALLBACK_SVG;
         const safePic = sanitizeUrl(rawPic, INLINE_KICK_FALLBACK_SVG);
-        const color = sanitizeCssColor(msg.sender?.color, stringToColor(rawUsername));
+        const color = ensureReadableColor(msg.sender?.color, stringToColor(rawUsername));
         const badgeHtml = renderKickBadges(msg.sender?.badges || msg.badges);
         const messageHtml = renderKickMessage(msg.content);
 
@@ -1016,12 +1018,12 @@ function initPlatformListeners() {
                 ${PLATFORM_SVG.kick}
                 <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUsername}">
                 ${badgeHtml}
-                <b class="kick-user-trigger" style="color:${color} !important; cursor: pointer;"
+                <b class="kick-user-trigger chat-username" style="color:${color} !important; cursor: pointer;"
                    data-user-id="${escapeHtml(msg.sender?.id || '')}"
                    data-msg-id="${safeMsgId}"
                    data-username="${safeUsername}"
                    data-profile-pic="${safePic}">${safeUsername}:</b>
-                <span>${messageHtml}</span>
+                <span class="chat-message-text">${messageHtml}</span>
             </div>`,
             'Kick chat: message received'
         );
@@ -1032,9 +1034,10 @@ function initPlatformListeners() {
         const rawUser = gift.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(gift.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
-        const color = sanitizeCssColor(gift.sender?.color, stringToColor(rawUser));
+        const color = ensureReadableColor(gift.sender?.color, stringToColor(rawUser));
         appendChatMessage(
             `<div class="kick-gift">
+                ${PLATFORM_SVG.kick}
                 <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
                 <span class="gift-icon">🎁</span>
                 <b style="color:${color} !important">${safeUser}</b>
@@ -1049,11 +1052,12 @@ function initPlatformListeners() {
         const rawUser = sub.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(sub.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
-        const color = sanitizeCssColor(sub.sender?.color, stringToColor(rawUser));
+        const color = ensureReadableColor(sub.sender?.color, stringToColor(rawUser));
         const months = parseInt(sub.subscription?.months, 10) || 1;
         const subMsg = sub.subscription?.message ? `<span class="sub-message">"${escapeHtml(sub.subscription.message)}"</span>` : '';
         appendChatMessage(
             `<div class="kick-subscription">
+                ${PLATFORM_SVG.kick}
                 <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
                 <span class="sub-icon">💜</span>
                 <b style="color:${color} !important">${safeUser}</b>
@@ -1070,6 +1074,7 @@ function initPlatformListeners() {
         const recipients = Array.isArray(payload.data?.gifted_usernames) ? payload.data.gifted_usernames.length : 1;
         appendChatMessage(
             `<div class="kick-gifted-sub">
+                ${PLATFORM_SVG.kick}
                 <span class="kick-gifted-sub-icon">🎁</span>
                 <div class="kick-gifted-sub-column">
                     <span><b>${gifter}</b> gifted ${recipients} sub${recipients === 1 ? '' : 's'}!</span>
@@ -1084,9 +1089,10 @@ function initPlatformListeners() {
         const rawUser = follow.sender?.username || 'Viewer';
         const safeUser = escapeHtml(rawUser);
         const safePic = sanitizeUrl(follow.sender?.profile_picture, INLINE_KICK_FALLBACK_SVG);
-        const color = sanitizeCssColor(follow.sender?.color, stringToColor(rawUser));
+        const color = ensureReadableColor(follow.sender?.color, stringToColor(rawUser));
         appendChatMessage(
             `<div class="kick-follow">
+                ${PLATFORM_SVG.kick}
                 <img class="miniprofilepicture kick-avatar-img" src="${safePic}" onerror="this.onerror=null;this.src=window.INLINE_KICK_FALLBACK_SVG;" data-username="${safeUser}">
                 <span class="follow-icon">👋</span>
                 <b style="color:${color} !important">${safeUser}</b>
@@ -1213,16 +1219,17 @@ function initPlatformListeners() {
             window.fetchTwitchBadges(window.currentTwitchRoomId);
         }
 
-        const color = sanitizeCssColor(tags.color, '#9146FF');
+        const color = ensureReadableColor(tags.color, '#9146FF');
 
-        let badgeHtml = '';
+        let badgeImgs = '';
         if (tags.badges && typeof tags.badges === 'object') {
             for (const [badgeId, version] of Object.entries(tags.badges)) {
                 const badgeUrl = getTwitchBadgeUrl(badgeId, version) || DEFAULT_TWITCH_BADGES.subscriber;
                 const safeBadgeId = escapeHtml(badgeId);
-                badgeHtml += `<img src="${sanitizeUrl(badgeUrl)}" class="twitch-badge-icon" style="height:1.2em; vertical-align:middle; margin-right:4px;" alt="${safeBadgeId}" title="${safeBadgeId}">`;
+                badgeImgs += `<img src="${sanitizeUrl(badgeUrl)}" class="twitch-badge-icon" alt="${safeBadgeId}" title="${safeBadgeId}">`;
             }
         }
+        const badgeHtml = badgeImgs ? `<span class="chat-badges">${badgeImgs}</span>` : '';
 
         const safePic = sanitizeUrl(data.profilePic);
         const profilePicHtml = safePic
@@ -1241,7 +1248,7 @@ function initPlatformListeners() {
             `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}" id="twitch-msg-${safeMsgId}">
                 ${PLATFORM_SVG.twitch}
                 ${profilePicHtml}
-                ${badgeHtml}<b class="twitch-user-trigger" style="color: ${color}; cursor: pointer;"
+                ${badgeHtml}<b class="twitch-user-trigger chat-username" style="color: ${color}; cursor: pointer;"
                    data-user-id="${safeUserId}"
                    data-room-id="${safeRoomId}"
                    data-msg-id="${safeMsgId}"
@@ -1249,7 +1256,7 @@ function initPlatformListeners() {
                    data-is-vip="${tags.badges?.vip ? '1' : '0'}"
                    data-sub-months="${subMonths}"
                    data-profile-pic="${safePic}">${safeDisplayName}:</b>
-                <span>${parsedMessage}</span>
+                <span class="chat-message-text">${parsedMessage}</span>
             </div>`
         );
     });

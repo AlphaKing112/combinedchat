@@ -381,28 +381,150 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 .kick-message .platform-icon,
 .tiktok-message .platform-icon,
 .platform-icon {
-    width: 18px !important;
-    height: 18px !important;
-    vertical-align: middle !important;
-    margin-right: 5px !important;
+    width: 1.26em !important;
+    height: 1.26em !important;
+    vertical-align: -0.22em !important;
+    margin-right: 0.34em !important;
     display: inline-block !important;
     flex-shrink: 0;
-    filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.8));
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.header-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.98em;
+    font-weight: 600;
+}
+
+.header-platform-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    flex-shrink: 0;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65));
+}
+
+.chat-badges {
+    display: inline;
+    margin-right: 0.18em;
+}
+
+.chat-username {
+    margin-right: 0.3em;
+}
+
+.chat-msg-exiting {
+    opacity: 0 !important;
+    transform: translateY(-6px) !important;
+    transition: opacity 0.45s ease, transform 0.45s ease !important;
+    pointer-events: none;
 }
 
 .twitch-badge-icon {
     display: inline-block;
-    height: 1.2em;
-    vertical-align: middle;
-    margin-right: 3px;
-    border-radius: 2px;
+    height: 1.22em;
+    width: auto;
+    vertical-align: -0.21em;
+    margin-right: 0.22em;
+    border-radius: 3px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     transition: transform 0.1s ease;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 .twitch-badge-icon:hover {
     transform: scale(1.1);
+}
+
+/* OBS Overlay Live Preview & Responsive Controls */
+.overlay-preview-shell {
+    margin-bottom: 16px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #32364c;
+    background:
+        radial-gradient(circle at 20% 20%, rgba(145, 70, 255, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(83, 252, 24, 0.12), transparent 45%),
+        repeating-conic-gradient(#1a1d2a 0% 25%, #141621 0% 50%) 50% / 20px 20px;
+}
+
+.overlay-preview-label {
+    font-size: 0.74em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9ba3bd;
+    padding: 6px 12px;
+    background: rgba(12, 14, 22, 0.78);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+#overlayLivePreview {
+    padding: 12px 14px;
+    line-height: 1.45;
+    font-weight: 700;
+    text-align: left;
+}
+
+.preview-chat-row {
+    display: block;
+    word-break: break-word;
+}
+
+.preview-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25em;
+    height: 1.25em;
+    border-radius: 50%;
+    font-size: 0.75em;
+    color: #fff;
+    font-weight: 800;
+    vertical-align: -0.14em;
+    margin-right: 0.32em;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+
+.overlay-controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.overlay-toggles-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px 14px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.overlay-toggles-grid label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: #b8bed4;
+    font-size: 0.85em;
+}
+
+.overlay-toggles-grid input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    accent-color: #58a6ff;
+}
+
+@media (max-width: 600px) {
+    .overlay-controls-grid {
+        grid-template-columns: 1fr;
+    }
+    .overlay-toggles-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
 }
 
 /* Kick Gifted Sub Styles */
@@ -710,13 +832,14 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 /* Kick badge styling */
 .kick-badge {
     display: inline-block;
-    height: 1.2em;
-    vertical-align: middle;
-    margin-right: 2px;
-    border-radius: 2px;
+    height: 1.22em;
+    width: auto;
+    vertical-align: -0.21em;
+    margin-right: 0.22em;
+    border-radius: 3px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     transition: transform 0.1s ease;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 .kick-badge:hover {
@@ -906,6 +1029,17 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     padding: 2px;
     transition: background 0.2s;
     height: 28px;
+}
+.emote-img.chat-emote {
+    height: 1.55em;
+    width: auto;
+    vertical-align: -0.34em;
+    padding: 0;
+    margin: 0 0.08em;
+    cursor: default;
+}
+.emote-img.chat-emote:hover {
+    background: transparent;
 }
 .emote-img:hover {
     background: #444;
