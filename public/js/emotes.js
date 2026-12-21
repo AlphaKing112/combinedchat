@@ -7,9 +7,17 @@ const globalThirdPartyEmotes = new Map(); // name -> { name, url, provider, zero
 const twitchChannelThirdPartyEmotes = new Map();
 const kickChannelThirdPartyEmotes = new Map();
 
+const GLOBAL_EMOTE_PROVIDER_URLS = {
+    '7tv': 'https://7tv.app/emotes',
+    bttv: 'https://betterttv.com/emotes/global',
+    ffz: 'https://www.frankerfacez.com/emoticons/'
+};
+
 let globalThirdPartyLoaded = false;
 let loadedTwitchChannelKey = '';
 let loadedKickChannelKey = '';
+let twitchProviderState = { channel: '', providers: {} };
+let kickProviderState = { slug: '', providers: {} };
 
 function indexEmotesIntoMap(targetMap, emotesArray) {
     targetMap.clear();
@@ -27,8 +35,11 @@ function indexEmotesIntoMap(targetMap, emotesArray) {
 }
 
 function notifyEmotePickerRefresh() {
+    if (typeof window.renderEnabledEmoteProvidersBar === 'function') {
+        try { window.renderEnabledEmoteProvidersBar(); } catch (e) {}
+    }
     if (typeof window.refreshThirdPartyEmotePicker === 'function') {
-        window.refreshThirdPartyEmotePicker();
+        try { window.refreshThirdPartyEmotePicker(); } catch (e) {}
     }
 }
 
@@ -64,6 +75,10 @@ function loadTwitchThirdPartyEmotes(channelName, roomId) {
         .then((data) => {
             if (loadedTwitchChannelKey !== key) return;
             indexEmotesIntoMap(twitchChannelThirdPartyEmotes, data?.emotes || []);
+            twitchProviderState = {
+                channel: data?.channel || cleanChan || '',
+                providers: (data?.providers && typeof data.providers === 'object') ? data.providers : {}
+            };
             notifyEmotePickerRefresh();
         })
         .catch(() => {});
@@ -73,6 +88,7 @@ window.loadTwitchThirdPartyEmotes = loadTwitchThirdPartyEmotes;
 function clearTwitchThirdPartyEmotes() {
     loadedTwitchChannelKey = '';
     twitchChannelThirdPartyEmotes.clear();
+    twitchProviderState = { channel: '', providers: {} };
     notifyEmotePickerRefresh();
 }
 window.clearTwitchThirdPartyEmotes = clearTwitchThirdPartyEmotes;
@@ -88,6 +104,11 @@ function loadKickThirdPartyEmotes(channelSlug) {
         .then((data) => {
             if (loadedKickChannelKey !== cleanSlug) return;
             indexEmotesIntoMap(kickChannelThirdPartyEmotes, data?.emotes || []);
+            kickProviderState = {
+                slug: data?.slug || cleanSlug,
+                providers: (data?.providers && typeof data.providers === 'object') ? data.providers : {}
+            };
+            notifyEmotePickerRefresh();
         })
         .catch(() => {});
 }
@@ -96,8 +117,85 @@ window.loadKickThirdPartyEmotes = loadKickThirdPartyEmotes;
 function clearKickThirdPartyEmotes() {
     loadedKickChannelKey = '';
     kickChannelThirdPartyEmotes.clear();
+    kickProviderState = { slug: '', providers: {} };
+    notifyEmotePickerRefresh();
 }
 window.clearKickThirdPartyEmotes = clearKickThirdPartyEmotes;
+
+function getEmoteProviderLinks() {
+    const twP = twitchProviderState.providers || {};
+    const kkP = kickProviderState.providers || {};
+    const twChan = twitchProviderState.channel || '';
+    const kkChan = kickProviderState.slug || '';
+
+    const globalCounts = { '7tv': 0, bttv: 0, ffz: 0 };
+    for (const em of globalThirdPartyEmotes.values()) {
+        if (em.provider && Object.prototype.hasOwnProperty.call(globalCounts, em.provider)) {
+            globalCounts[em.provider]++;
+        }
+    }
+
+    const enabledBarItems = [];
+    const seenUrls = new Set();
+
+    const addBarItem = (provider, label, platform, channel, meta) => {
+        if (!meta || !meta.enabled || !meta.count || !meta.url) return;
+        if (seenUrls.has(meta.url)) return;
+        seenUrls.add(meta.url);
+        enabledBarItems.push({
+            provider,
+            label,
+            platform,
+            channel,
+            count: meta.count,
+            url: meta.url
+        });
+    };
+
+    addBarItem('7tv', '7TV', 'twitch', twChan, twP['7tv']);
+    addBarItem('bttv', 'BTTV', 'twitch', twChan, twP.bttv);
+    addBarItem('ffz', 'FFZ', 'twitch', twChan, twP.ffz);
+    addBarItem('7tv', '7TV', 'kick', kkChan, kkP['7tv']);
+    addBarItem('kick', 'Kick', 'kick', kkChan, kkP.kick);
+
+    // Flag if both Twitch and Kick have separate 7TV sets enabled so the UI can distinguish them
+    const stvCount = enabledBarItems.filter(i => i.provider === '7tv').length;
+    if (stvCount > 1) {
+        for (const item of enabledBarItems) {
+            if (item.provider === '7tv') item.showPlatformDot = true;
+        }
+    }
+
+    const stvSource = (twP['7tv'] && twP['7tv'].enabled)
+        ? { meta: twP['7tv'], channel: twChan }
+        : ((kkP['7tv'] && kkP['7tv'].enabled) ? { meta: kkP['7tv'], channel: kkChan } : { meta: twP['7tv'] || null, channel: twChan });
+
+    const buildPickerLink = (id, label, meta, channel) => {
+        const isChannelEnabled = Boolean(meta && meta.enabled && meta.count > 0);
+        const url = (isChannelEnabled && meta.url)
+            ? meta.url
+            : GLOBAL_EMOTE_PROVIDER_URLS[id];
+        return {
+            provider: id,
+            label,
+            enabled: isChannelEnabled,
+            channelCount: isChannelEnabled ? meta.count : 0,
+            globalCount: globalCounts[id] || 0,
+            channel: isChannelEnabled ? channel : '',
+            isChannelPage: isChannelEnabled && Boolean(meta && meta.url),
+            url
+        };
+    };
+
+    const pickerLinks = {
+        '7tv': buildPickerLink('7tv', '7TV', stvSource.meta, stvSource.channel),
+        bttv: buildPickerLink('bttv', 'BTTV', twP.bttv, twChan),
+        ffz: buildPickerLink('ffz', 'FFZ', twP.ffz, twChan)
+    };
+
+    return { enabledBarItems, pickerLinks };
+}
+window.getEmoteProviderLinks = getEmoteProviderLinks;
 
 function getThirdPartyEmotesForPicker() {
     const merged = new Map();

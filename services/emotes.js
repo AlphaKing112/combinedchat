@@ -196,7 +196,7 @@ async function fetchTwitchChannelThirdPartyEmotes(channelOrId, explicitRoomId = 
         : await resolveTwitchRoomId(raw);
 
     const cacheKey = roomId || raw;
-    if (!cacheKey) return { roomId: null, emotes: [] };
+    if (!cacheKey) return { roomId: null, channel: null, providers: {}, emotes: [] };
 
     const cached = twitchEmotesCache.get(cacheKey);
     if (cached) return cached;
@@ -219,18 +219,60 @@ async function fetchTwitchChannelThirdPartyEmotes(channelOrId, explicitRoomId = 
             for (const em of list) byName.set(em.name, em);
         };
 
-        if (ffzRes.status === 'fulfilled') {
-            addAll(parseFfzSets(ffzRes.value.data?.sets));
-        }
-        if (bttvRes.status === 'fulfilled') {
-            addAll(parseBttvEmotes(bttvRes.value.data?.channelEmotes));
-            addAll(parseBttvEmotes(bttvRes.value.data?.sharedEmotes));
-        }
-        if (stvRes.status === 'fulfilled') {
-            addAll(parse7tvEmotes(stvRes.value.data?.emote_set?.emotes));
-        }
+        const stvData = stvRes.status === 'fulfilled' ? stvRes.value.data : null;
+        const bttvData = bttvRes.status === 'fulfilled' ? bttvRes.value.data : null;
+        const ffzData = ffzRes.status === 'fulfilled' ? ffzRes.value.data : null;
 
-        const payload = { roomId: roomId || null, emotes: Array.from(byName.values()) };
+        const ffzList = ffzData ? parseFfzSets(ffzData?.sets) : [];
+        const bttvChannelList = bttvData ? parseBttvEmotes(bttvData?.channelEmotes) : [];
+        const bttvSharedList = bttvData ? parseBttvEmotes(bttvData?.sharedEmotes) : [];
+        const bttvUniqueCount = new Set([...bttvChannelList, ...bttvSharedList].map(e => e.name)).size;
+        const stvList = stvData ? parse7tvEmotes(stvData?.emote_set?.emotes) : [];
+
+        addAll(ffzList);
+        addAll(bttvChannelList);
+        addAll(bttvSharedList);
+        addAll(stvList);
+
+        const stvSetId = stvData?.emote_set?.id || null;
+        const stvUserId = stvData?.user?.id || null;
+        const bttvUserId = bttvData?.id || null;
+        const ffzRoomLogin = ffzData?.room?.id || (/^\d+$/.test(raw) ? null : raw) || null;
+
+        const providers = {
+            '7tv': {
+                enabled: stvList.length > 0,
+                count: stvList.length,
+                setId: stvSetId,
+                userId: stvUserId,
+                url: stvSetId
+                    ? `https://7tv.app/emote-sets/${encodeURIComponent(stvSetId)}`
+                    : (stvUserId ? `https://7tv.app/users/${encodeURIComponent(stvUserId)}` : 'https://7tv.app/emotes')
+            },
+            bttv: {
+                enabled: bttvUniqueCount > 0,
+                count: bttvUniqueCount,
+                userId: bttvUserId,
+                url: bttvUserId
+                    ? `https://betterttv.com/users/${encodeURIComponent(bttvUserId)}`
+                    : 'https://betterttv.com/emotes/global'
+            },
+            ffz: {
+                enabled: ffzList.length > 0,
+                count: ffzList.length,
+                room: ffzRoomLogin,
+                url: ffzRoomLogin
+                    ? `https://www.frankerfacez.com/channel/${encodeURIComponent(ffzRoomLogin)}`
+                    : 'https://www.frankerfacez.com/emoticons/'
+            }
+        };
+
+        const payload = {
+            roomId: roomId || null,
+            channel: ffzRoomLogin || raw || null,
+            providers,
+            emotes: Array.from(byName.values())
+        };
         twitchEmotesCache.set(cacheKey, payload);
         return payload;
     });
@@ -241,7 +283,7 @@ async function fetchTwitchChannelThirdPartyEmotes(channelOrId, explicitRoomId = 
  */
 async function fetchKickChannelThirdPartyEmotes(channelSlug) {
     const slug = String(channelSlug || '').trim().toLowerCase();
-    if (!slug) return { userId: null, emotes: [] };
+    if (!slug) return { userId: null, slug: null, providers: {}, emotes: [] };
 
     const cached = kickEmotesCache.get(slug);
     if (cached) return cached;
@@ -261,13 +303,18 @@ async function fetchKickChannelThirdPartyEmotes(channelSlug) {
         const [stvRes, kickNativeRes] = await Promise.allSettled([stvPromise, kickNativePromise]);
 
         const byName = new Map();
+        let kickChannelCount = 0;
+        let kickNativeTotal = 0;
 
         // Kick native channel + global sets first
         if (kickNativeRes.status === 'fulfilled' && Array.isArray(kickNativeRes.value)) {
             for (const set of kickNativeRes.value) {
                 const emotes = Array.isArray(set?.emotes) ? set.emotes : [];
+                const isChannelSet = Boolean(set?.channel_id || set?.user_id);
                 for (const em of emotes) {
                     if (!em?.id || !em?.name) continue;
+                    kickNativeTotal++;
+                    if (isChannelSet) kickChannelCount++;
                     byName.set(em.name, {
                         name: em.name,
                         url: `https://files.kick.com/emotes/${encodeURIComponent(em.id)}/fullsize`,
@@ -279,13 +326,37 @@ async function fetchKickChannelThirdPartyEmotes(channelSlug) {
         }
 
         // 7TV Kick channel emotes (override native if same name)
-        if (stvRes.status === 'fulfilled') {
-            for (const em of parse7tvEmotes(stvRes.value.data?.emote_set?.emotes)) {
-                byName.set(em.name, em);
-            }
+        const stvData = stvRes.status === 'fulfilled' ? stvRes.value.data : null;
+        const stvList = stvData ? parse7tvEmotes(stvData?.emote_set?.emotes) : [];
+        for (const em of stvList) {
+            byName.set(em.name, em);
         }
 
-        const payload = { userId: kickUserId ? String(kickUserId) : null, emotes: Array.from(byName.values()) };
+        const stvSetId = stvData?.emote_set?.id || null;
+        const stvUserId = stvData?.user?.id || null;
+        const providers = {
+            '7tv': {
+                enabled: stvList.length > 0,
+                count: stvList.length,
+                setId: stvSetId,
+                userId: stvUserId,
+                url: stvSetId
+                    ? `https://7tv.app/emote-sets/${encodeURIComponent(stvSetId)}`
+                    : (stvUserId ? `https://7tv.app/users/${encodeURIComponent(stvUserId)}` : 'https://7tv.app/emotes')
+            },
+            kick: {
+                enabled: kickChannelCount > 0 || kickNativeTotal > 0,
+                count: kickChannelCount > 0 ? kickChannelCount : kickNativeTotal,
+                url: `https://kick.com/${encodeURIComponent(slug)}`
+            }
+        };
+
+        const payload = {
+            userId: kickUserId ? String(kickUserId) : null,
+            slug,
+            providers,
+            emotes: Array.from(byName.values())
+        };
         kickEmotesCache.set(slug, payload);
         return payload;
     });

@@ -1477,6 +1477,128 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     border-color: #9146FF;
     color: #ffffff;
 }
+
+/* Enabled Emote Provider External Link Pills (Chat Header Bar + Emote Picker) */
+.emote-providers-bar {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-weight: 600;
+}
+.emote-picker-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    background: rgba(14, 15, 22, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ep-links-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #8f96b2;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-right: 2px;
+}
+.emote-provider-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-decoration: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e6e8f2;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+.emote-provider-pill:hover {
+    transform: translateY(-1px);
+    color: #ffffff;
+    text-decoration: none;
+}
+.emote-provider-pill.ep-pill-wide {
+    width: 100%;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+.emote-provider-pill .ep-count {
+    font-size: 10px;
+    font-weight: 800;
+    opacity: 0.85;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+}
+.emote-provider-pill .ep-arrow {
+    font-size: 10px;
+    opacity: 0.8;
+}
+.ep-platform-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.ep-dot-twitch { background: #9146FF; }
+.ep-dot-kick { background: #53FC18; }
+
+.ep-pill-7tv {
+    background: rgba(41, 182, 246, 0.14);
+    border-color: rgba(41, 182, 246, 0.42);
+    color: #7cd8ff;
+}
+.ep-pill-7tv:hover {
+    background: rgba(41, 182, 246, 0.28);
+    border-color: #29b6f6;
+}
+.ep-pill-bttv {
+    background: rgba(232, 72, 85, 0.15);
+    border-color: rgba(232, 72, 85, 0.44);
+    color: #ff99a1;
+}
+.ep-pill-bttv:hover {
+    background: rgba(232, 72, 85, 0.3);
+    border-color: #e84855;
+}
+.ep-pill-ffz {
+    background: rgba(124, 92, 255, 0.16);
+    border-color: rgba(124, 92, 255, 0.44);
+    color: #c2b2ff;
+}
+.ep-pill-ffz:hover {
+    background: rgba(124, 92, 255, 0.3);
+    border-color: #8a6eff;
+}
+.ep-pill-kick {
+    background: rgba(83, 252, 24, 0.13);
+    border-color: rgba(83, 252, 24, 0.4);
+    color: #89ff5e;
+}
+.ep-pill-kick:hover {
+    background: rgba(83, 252, 24, 0.25);
+    border-color: #53FC18;
+}
+.ep-pill-twitch {
+    background: rgba(145, 70, 255, 0.16);
+    border-color: rgba(145, 70, 255, 0.45);
+    color: #c9a7ff;
+}
+.ep-pill-twitch:hover {
+    background: rgba(145, 70, 255, 0.3);
+    border-color: #9146FF;
+}
 .emote-img:hover {
     background: #444;
 }

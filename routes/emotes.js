@@ -32,7 +32,7 @@ function createEmotesRouter() {
             return res.json(result);
         } catch (err) {
             console.warn(`[Emotes] Twitch fetch failed for ${channel}:`, err.message);
-            return res.json({ roomId: roomId || null, emotes: [] });
+            return res.json({ roomId: roomId || null, channel, providers: {}, emotes: [] });
         }
     });
 
@@ -48,7 +48,7 @@ function createEmotesRouter() {
             return res.json(result);
         } catch (err) {
             console.warn(`[Emotes] Kick fetch failed for ${slug}:`, err.message);
-            return res.json({ userId: null, emotes: [] });
+            return res.json({ userId: null, slug, providers: {}, emotes: [] });
         }
     });
 

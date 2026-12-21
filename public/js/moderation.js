@@ -1018,6 +1018,104 @@ function renderNormalizedEmoteGrid(containerSelector, emotesArray, maxItems = 18
     }
 }
 
+window.renderEnabledEmoteProvidersBar = function () {
+    const bar = $('#enabledEmoteProvidersBar');
+    if (!bar.length || typeof window.getEmoteProviderLinks !== 'function') return;
+
+    const { enabledBarItems } = window.getEmoteProviderLinks();
+    if (!enabledBarItems || enabledBarItems.length === 0) {
+        bar.hide().empty();
+        return;
+    }
+
+    const html = enabledBarItems.map((item) => {
+        const safeUrl = sanitizeUrl(item.url);
+        if (!safeUrl) return '';
+        const providerCls = `ep-pill-${escapeHtml(item.provider)}`;
+        const dotHtml = item.showPlatformDot
+            ? `<span class="ep-platform-dot ep-dot-${escapeHtml(item.platform)}" title="${escapeHtml(item.platform)}"></span>`
+            : '';
+        const chanLabel = item.channel ? `${item.channel}'s ` : '';
+        const title = `Open ${chanLabel}${item.label} emotes (${item.count} enabled)`;
+        return (
+            `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" ` +
+                `class="emote-provider-pill ${providerCls}" title="${escapeHtml(title)}">` +
+                `${dotHtml}<span class="ep-name">${escapeHtml(item.label)}</span>` +
+                `<span class="ep-count">${item.count}</span>` +
+                `<span class="ep-arrow">↗</span>` +
+            `</a>`
+        );
+    }).join('');
+
+    bar.html(html).css('display', 'inline-flex');
+};
+
+function renderEmotePickerProviderLinks() {
+    const wrap = $('#emotePickerProviderLinks');
+    if (!wrap.length) return;
+
+    const info = typeof window.getEmoteProviderLinks === 'function'
+        ? window.getEmoteProviderLinks()
+        : { enabledBarItems: [], pickerLinks: {} };
+    const links = info.pickerLinks || {};
+
+    if (activeEmotePickerTab === 'twitch') {
+        const chan = String(window.currentTwitchChannelName || '').trim().replace(/^#/, '');
+        if (!chan) {
+            wrap.hide().empty();
+            return;
+        }
+        const url = sanitizeUrl(`https://www.twitch.tv/${encodeURIComponent(chan)}`);
+        wrap.html(
+            `<a href="${url}" target="_blank" rel="noopener noreferrer" class="emote-provider-pill ep-pill-twitch ep-pill-wide">` +
+                `<span>Open ${escapeHtml(chan)} on Twitch</span><span class="ep-arrow">↗</span>` +
+            `</a>`
+        ).css('display', 'flex');
+        return;
+    }
+
+    if (activeEmotePickerTab === '7tv' || activeEmotePickerTab === 'bttv' || activeEmotePickerTab === 'ffz') {
+        const meta = links[activeEmotePickerTab];
+        if (!meta || !meta.url) {
+            wrap.hide().empty();
+            return;
+        }
+        const safeUrl = sanitizeUrl(meta.url);
+        const text = meta.enabled
+            ? `All ${meta.channel ? meta.channel + "'s " : ''}${meta.label} Emotes (${meta.channelCount})`
+            : `Browse Global ${meta.label} Emotes`;
+        wrap.html(
+            `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="emote-provider-pill ep-pill-${escapeHtml(meta.provider)} ep-pill-wide">` +
+                `<span>${escapeHtml(text)}</span><span class="ep-arrow">↗</span>` +
+            `</a>`
+        ).css('display', 'flex');
+        return;
+    }
+
+    // 'all' tab: show enabled channel provider pills, or fallback browse links if none enabled yet
+    const ordered = ['7tv', 'bttv', 'ffz'].map(k => links[k]).filter(Boolean);
+    const enabledOnes = ordered.filter(m => m.enabled);
+    const listToShow = enabledOnes.length > 0 ? enabledOnes : ordered;
+
+    const pills = listToShow.map((m) => {
+        const safeUrl = sanitizeUrl(m.url);
+        if (!safeUrl) return '';
+        const countBadge = m.enabled ? `<span class="ep-count">${m.channelCount}</span>` : '';
+        const title = m.enabled
+            ? `Open ${m.channel ? m.channel + "'s " : ''}${m.label} enabled emotes (${m.channelCount})`
+            : `Browse Global ${m.label} emotes`;
+        return (
+            `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" ` +
+                `class="emote-provider-pill ep-pill-${escapeHtml(m.provider)}" title="${escapeHtml(title)}">` +
+                `<span class="ep-name">${escapeHtml(m.label)}</span>${countBadge}<span class="ep-arrow">↗</span>` +
+            `</a>`
+        );
+    }).join('');
+
+    const label = enabledOnes.length > 0 ? 'Enabled:' : 'Browse:';
+    wrap.html(`<span class="ep-links-label">${label}</span>${pills}`).css('display', 'flex');
+}
+
 window.renderFilteredEmotePicker = function () {
     const query = ($('#emoteSearchInput').val() || '').trim().toLowerCase();
     const matchesQuery = (em) => !query || String(em.name || '').toLowerCase().includes(query);
@@ -1026,6 +1124,7 @@ window.renderFilteredEmotePicker = function () {
 
     $('#twitchEmotesSection').toggle(showTwitch);
     $('#thirdPartyEmotesSection').toggle(showThirdParty);
+    renderEmotePickerProviderLinks();
 
     if (showTwitch) {
         renderNormalizedEmoteGrid('#channelEmotesGrid', cachedTwitchChannelEmotes.filter(matchesQuery), 120);
