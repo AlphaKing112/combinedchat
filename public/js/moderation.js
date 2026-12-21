@@ -198,40 +198,229 @@ window.unauthorizeTwitch = function () {
 };
 
 // ==========================================================================
-// 2. TWITCH & KICK CONTEXT MENUS AND MODERATION
+// 2. TWITCH & KICK VIEWER PROFILE CARDS AND MODERATION
 // ==========================================================================
-window.showTwitchContextMenu = function (event, userId, roomId, messageId, username, isVip = false, subMonths = '', profilePic = '') {
+function formatShortDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatAgeDuration(iso) {
+    if (!iso) return '';
+    const diffMs = Date.now() - new Date(iso).getTime();
+    if (Number.isNaN(diffMs) || diffMs < 0) return '';
+    const days = Math.floor(diffMs / 86400000);
+    if (days < 1) return 'Today';
+    if (days < 30) return `${days}d`;
+    const months = Math.floor(days / 30.4375);
+    if (months < 12) return `${months}mo`;
+    const years = Math.floor(months / 12);
+    const remMo = months % 12;
+    return remMo > 0 ? `${years}y ${remMo}m` : `${years}y`;
+}
+
+function formatCompactNumber(num) {
+    if (typeof num !== 'number' || Number.isNaN(num)) return '';
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+    return String(num);
+}
+
+function formatMsgAge(ts) {
+    const secs = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (secs < 45) return 'now';
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return `${mins}m`;
+    return `${Math.floor(mins / 60)}h`;
+}
+
+function renderRoleBadgesHtml(roles, extraFlags = {}) {
+    const all = Array.isArray(roles) ? [...roles] : [];
+    if (extraFlags.isVip && !all.includes('VIP')) all.push('VIP');
+    if (extraFlags.isLive && !all.includes('LIVE')) all.unshift('LIVE');
+    if (extraFlags.banned && !all.includes('Suspended')) all.push('Suspended');
+    return all.map((r) => {
+        const cls = r === 'LIVE' ? 'vc-role-live'
+            : r === 'Partner' ? 'vc-role-partner'
+            : (r === 'Mod' || r === 'Owner') ? 'vc-role-mod'
+            : r === 'VIP' ? 'vc-role-vip'
+            : r === 'Suspended' ? 'vc-role-danger'
+            : 'vc-role-default';
+        return `<span class="vc-role-pill ${cls}">${escapeHtml(r)}</span>`;
+    }).join('');
+}
+
+function renderRecentUserMessages($wrap, $list, platform, login) {
+    const msgs = typeof window.getUserRecentMessages === 'function'
+        ? window.getUserRecentMessages(platform, login)
+        : [];
+    if (!msgs.length) {
+        $wrap.hide();
+        $list.empty();
+        return;
+    }
+    const html = msgs.slice(-4).reverse().map((m) => (
+        `<div class="vc-recent-item">` +
+            `<span class="vc-recent-text">${escapeHtml(m.text)}</span>` +
+            `<span class="vc-recent-time">${formatMsgAge(m.timestamp)}</span>` +
+        `</div>`
+    )).join('');
+    $list.html(html);
+    $wrap.show();
+}
+
+window.closeViewerCards = function () {
+    $('#twitchContextMenu, #kickContextMenu').hide();
+};
+
+window.mentionCurrentTwitchUser = function () {
+    if (!currentTwitchContextMenuData) return;
+    const handle = currentTwitchContextMenuData.login || currentTwitchContextMenuData.username;
+    $('#twitchContextMenu').hide();
+    $('#chatInputContainer').css('display', 'flex');
+    window.insertEmote('@' + handle);
+};
+
+window.copyCurrentTwitchUser = function () {
+    if (!currentTwitchContextMenuData) return;
+    const name = currentTwitchContextMenuData.username || currentTwitchContextMenuData.login || '';
+    if (!name) return;
+    navigator.clipboard.writeText(name)
+        .then(() => showNotification(`Copied "${name}"`, 'success'))
+        .catch(() => {});
+    $('#twitchContextMenu').hide();
+};
+
+window.copyCurrentKickUser = function () {
+    if (!currentKickContextMenuData) return;
+    const name = currentKickContextMenuData.username || '';
+    if (!name) return;
+    navigator.clipboard.writeText(name)
+        .then(() => showNotification(`Copied "${name}"`, 'success'))
+        .catch(() => {});
+    $('#kickContextMenu').hide();
+};
+
+function sanitizeBannerCssUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (/^https?:\/\/[^\s"'()<>\\]+$/i.test(trimmed)) return trimmed;
+    return '';
+}
+
+window.showTwitchContextMenu = function (
+    event,
+    userId,
+    roomId,
+    messageId,
+    username,
+    isVip = false,
+    subMonths = '',
+    profilePic = '',
+    userLogin = '',
+    userColor = ''
+) {
     event.preventDefault();
     event.stopPropagation();
 
-    currentTwitchContextMenuData = { userId, roomId, messageId, username };
+    const cleanLogin = (userLogin || username || '').trim().replace(/^@/, '').toLowerCase();
+    currentTwitchContextMenuData = { userId, roomId, messageId, username, login: cleanLogin };
     $('#kickContextMenu').hide();
 
     const menu = $('#twitchContextMenu');
-    $('#contextMenuUsername').text(username);
-    $('#contextMenuAvatar').attr(
-        'src',
-        profilePic || 'https://static-cdn.jtvnw.net/user-default-pictures-uv/dbdc9198-def8-11e9-8681-784f43822e80-profile_image-300x300.png'
-    );
-    $('#contextMenuFollowDate').text('🤍 Loading...');
+    const defaultAvatar = 'https://static-cdn.jtvnw.net/user-default-pictures-uv/dbdc9198-def8-11e9-8681-784f43822e80-profile_image-300x300.png';
+    const nameColor = userColor ? ensureReadableColor(userColor, '#ffffff') : '#ffffff';
+
+    $('#twitchCardBanner').css('background-image', '');
+    $('#contextMenuAvatar').attr('src', profilePic || defaultAvatar);
+    $('#contextMenuUsername').text(username).css('color', nameColor);
+    $('#contextMenuHandle').text(cleanLogin ? `@${cleanLogin}` : '');
+    $('#contextMenuRoles').html(renderRoleBadgesHtml([], { isVip }));
+    $('#contextMenuChannelLink').attr('href', `https://twitch.tv/${encodeURIComponent(cleanLogin || username)}`);
+    $('#contextMenuBio').hide().text('');
+    $('#contextMenuFollowDate').text('⏳ Loading profile…').removeClass('vc-chip-follow');
+    $('#contextMenuCreatedAt, #contextMenuFollowers').hide().text('');
 
     if (subMonths) {
-        $('#contextMenuSubStatus').text(`⭐ Subbed for ${subMonths} Months`).show();
+        $('#contextMenuSubStatus').text(`⭐ Subbed ${subMonths}mo`).show();
     } else {
         $('#contextMenuSubStatus').hide();
     }
 
-    const cacheKey = `${roomId}_${userId}`;
+    renderRecentUserMessages($('#contextMenuRecentWrap'), $('#contextMenuRecentList'), 'twitch', cleanLogin || username);
+
+    const clickX = event.pageX;
+    const clickY = event.pageY;
+
     const applyUserInfo = (data) => {
-        if (data.profilePic && !profilePic) $('#contextMenuAvatar').attr('src', data.profilePic);
-        if (data.followDate) {
-            const date = new Date(data.followDate).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-            $('#contextMenuFollowDate').text(`🤍 Following Since ${date}`);
+        if (!data || typeof data !== 'object') return;
+        const resolvedLogin = data.login || cleanLogin;
+        if (resolvedLogin) {
+            currentTwitchContextMenuData.login = resolvedLogin;
+            $('#contextMenuHandle').text(`@${resolvedLogin}`);
+            $('#contextMenuChannelLink').attr('href', `https://twitch.tv/${encodeURIComponent(resolvedLogin)}`);
+        }
+        if (data.profilePic && (!profilePic || profilePic.includes('ui-avatars.com') || profilePic.includes('user-default-pictures'))) {
+            $('#contextMenuAvatar').attr('src', data.profilePic);
+        }
+        if (!userColor && data.chatColor) {
+            $('#contextMenuUsername').css('color', ensureReadableColor(data.chatColor, '#ffffff'));
+        }
+        const safeBanner = sanitizeBannerCssUrl(data.banner);
+        if (safeBanner) {
+            $('#twitchCardBanner').css('background-image', `url("${safeBanner}")`);
+        }
+        $('#contextMenuRoles').html(renderRoleBadgesHtml(data.roles || [], { isVip, banned: data.banned }));
+
+        if (data.bio && data.bio.trim()) {
+            $('#contextMenuBio').text(data.bio.trim()).show();
         } else {
-            $('#contextMenuFollowDate').text('🤍 Not Following');
+            $('#contextMenuBio').hide();
+        }
+
+        if (data.followDate) {
+            const age = formatAgeDuration(data.followDate);
+            const dt = formatShortDate(data.followDate);
+            $('#contextMenuFollowDate')
+                .text(`❤️ Following ${age ? age + ' · ' : ''}${dt}`)
+                .addClass('vc-chip-follow');
+        } else if (data.followHidden) {
+            $('#contextMenuFollowDate').text('🔒 Follow status private').removeClass('vc-chip-follow');
+        } else {
+            $('#contextMenuFollowDate').text('🤍 Not Following').removeClass('vc-chip-follow');
+        }
+
+        if (data.subInfo && (data.subInfo.months > 0 || subMonths)) {
+            const totalMo = Math.max(Number(data.subInfo.months) || 0, parseInt(subMonths, 10) || 0);
+            const extras = [];
+            if (data.subInfo.streak > 1) extras.push(`${data.subInfo.streak}mo streak`);
+            if (data.subInfo.type === 'prime') extras.push('Prime');
+            else if (data.subInfo.type === 'gift') extras.push('Gifted');
+            else if (data.subInfo.tier && data.subInfo.tier !== '1000') extras.push(`T${String(data.subInfo.tier)[0]}`);
+            $('#contextMenuSubStatus')
+                .text(`⭐ Subbed ${totalMo}mo${extras.length ? ' · ' + extras.join(' · ') : ''}`)
+                .show();
+        } else if (subMonths) {
+            $('#contextMenuSubStatus').text(`⭐ Subbed ${subMonths}mo`).show();
+        }
+
+        if (data.createdAt) {
+            const acctAge = formatAgeDuration(data.createdAt);
+            const joined = formatShortDate(data.createdAt);
+            $('#contextMenuCreatedAt').text(`🎂 Joined ${joined}${acctAge ? ' (' + acctAge + ')' : ''}`).show();
+        }
+        if (typeof data.followers === 'number' && data.followers > 0) {
+            $('#contextMenuFollowers').text(`👥 ${formatCompactNumber(data.followers)} followers`).show();
+        }
+
+        if (menu.is(':visible')) {
+            positionMenuWithinViewport(menu, clickX, clickY);
         }
     };
 
+    const cacheKey = `${roomId || window.currentTwitchChannelName}_${userId || cleanLogin}`;
     const cached = twitchUserInfoCache.get(cacheKey);
     if (cached) {
         applyUserInfo(cached);
@@ -240,21 +429,21 @@ window.showTwitchContextMenu = function (event, userId, roomId, messageId, usern
             broadcasterId: roomId || '',
             userId: userId || '',
             broadcasterLogin: window.currentTwitchChannelName || '',
-            userLogin: username || ''
+            userLogin: cleanLogin || username || ''
         });
         fetch(`/api/twitch/userinfo?${qs.toString()}`)
             .then(res => res.json())
             .then(data => {
                 twitchUserInfoCache.set(cacheKey, data);
-                if (currentTwitchContextMenuData && currentTwitchContextMenuData.userId === userId) {
+                if (currentTwitchContextMenuData && currentTwitchContextMenuData.login === cleanLogin) {
                     applyUserInfo(data);
                 }
             })
-            .catch(() => $('#contextMenuFollowDate').text('🤍 Follow Date Unavailable'));
+            .catch(() => $('#contextMenuFollowDate').text('🔒 Follow status unavailable'));
     }
 
     $('#vipContextMenuItem')
-        .text(isVip ? 'Remove VIP' : 'Give VIP')
+        .text(isVip ? '✕ Un-VIP' : '💎 VIP')
         .attr('onclick', isVip ? "moderateTwitch('unvip')" : "moderateTwitch('vip')");
 
     const isOwner = window.authorizedTwitchUser &&
@@ -262,7 +451,7 @@ window.showTwitchContextMenu = function (event, userId, roomId, messageId, usern
         window.authorizedTwitchUser.toLowerCase() === window.currentTwitchChannelName.toLowerCase();
     $('.mod-only-item').toggle(!!isOwner);
 
-    positionMenuWithinViewport(menu, event.pageX, event.pageY);
+    positionMenuWithinViewport(menu, clickX, clickY);
 };
 
 window.moderateTwitch = function (action, duration = null) {
@@ -323,7 +512,7 @@ window.moderateTwitch = function (action, duration = null) {
         .catch(err => showNotification('Failed to moderate: ' + err.message, 'error'));
 };
 
-window.showKickContextMenu = function (event, userId, messageId, username, profilePic) {
+window.showKickContextMenu = function (event, userId, messageId, username, profilePic, userColor = '') {
     if (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -335,44 +524,138 @@ window.showKickContextMenu = function (event, userId, messageId, username, profi
     let menu = $('#kickContextMenu');
     if (menu.length === 0) {
         menu = $(`
-            <div id="kickContextMenu" class="context-menu" style="display: none;">
-                <div class="context-menu-header" style="display: flex; align-items: center; gap: 10px; text-align: left; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 5px;">
-                    <img id="kickContextMenuAvatar" src="" style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid #53fc18; object-fit: cover;">
-                    <div style="display: flex; flex-direction: column;">
-                        <span id="kickContextMenuUsername" style="font-weight: bold; font-size: 1.1em; color: #53fc18;">Username</span>
-                        <span id="kickContextMenuFollowDate" style="font-size: 0.85em; color: #ccc;">🤍 Loading...</span>
-                        <span id="kickContextMenuSubStatus" style="font-size: 0.85em; color: #ccc; display: none;">⭐ Loading...</span>
+            <div id="kickContextMenu" class="viewer-card viewer-card-kick" style="display: none;">
+                <div class="vc-banner" id="kickCardBanner">
+                    <div class="vc-banner-overlay"></div>
+                    <div class="vc-banner-top">
+                        <span class="vc-platform-tag vc-platform-kick">Kick</span>
+                        <div class="vc-banner-btns">
+                            <a id="kickCardChannelLink" href="https://kick.com" target="_blank" rel="noopener noreferrer" class="vc-banner-link" title="Open Kick Channel">Channel ↗</a>
+                            <button type="button" class="vc-close-btn" onclick="closeViewerCards()" title="Close">✕</button>
+                        </div>
                     </div>
                 </div>
-                <div class="context-menu-item mod-only-kick" onclick="moderateKick('timeout', 60)" style="color: #ffaa00;">Timeout (1m)</div>
-                <div class="context-menu-item mod-only-kick" onclick="moderateKick('timeout', 600)" style="color: #ffaa00;">Timeout (10m)</div>
-                <div class="context-menu-item mod-only-kick" onclick="moderateKick('timeout', 3600)" style="color: #ffaa00;">Timeout (1h)</div>
-                <div class="context-menu-item mod-only-kick" onclick="moderateKick('delete')" style="color: #ffaa00;">Delete Message</div>
-                <div class="context-menu-item mod-only-kick" onclick="moderateKick('ban')" style="color: #ff5555; border-top: 1px solid #444; margin-top: 5px; padding-top: 5px;">Ban User</div>
+                <div class="vc-body">
+                    <div class="vc-identity">
+                        <div class="vc-avatar-wrap">
+                            <img id="kickContextMenuAvatar" class="vc-avatar vc-avatar-kick" src="" alt="Avatar">
+                        </div>
+                        <div class="vc-name-col">
+                            <div class="vc-display-row">
+                                <span id="kickContextMenuUsername" class="vc-display-name">Username</span>
+                                <span id="kickContextMenuRoles" class="vc-roles"></span>
+                            </div>
+                            <div id="kickContextMenuHandle" class="vc-handle">@username</div>
+                        </div>
+                    </div>
+                    <div id="kickContextMenuBio" class="vc-bio" style="display: none;"></div>
+                    <div class="vc-meta-chips">
+                        <span id="kickContextMenuFollowDate" class="vc-chip">⏳ Loading profile…</span>
+                        <span id="kickContextMenuSubStatus" class="vc-chip vc-chip-sub" style="display: none;"></span>
+                        <span id="kickContextMenuCreatedAt" class="vc-chip" style="display: none;"></span>
+                        <span id="kickContextMenuFollowers" class="vc-chip" style="display: none;"></span>
+                    </div>
+                    <div id="kickContextMenuRecentWrap" class="vc-recent-wrap" style="display: none;">
+                        <div class="vc-section-label">Recent in Chat</div>
+                        <div id="kickContextMenuRecentList" class="vc-recent-list custom-scrollbar"></div>
+                    </div>
+                    <div class="vc-quick-actions">
+                        <button type="button" class="vc-action-btn" onclick="copyCurrentKickUser()">📋 Copy Name</button>
+                        <a id="kickCardQuickProfile" href="https://kick.com" target="_blank" rel="noopener noreferrer" class="vc-action-btn vc-action-kick">↗ Open Kick</a>
+                    </div>
+                    <div class="vc-mod-section mod-only-kick">
+                        <div class="vc-section-label">Moderation</div>
+                        <div class="vc-timeout-row">
+                            <button type="button" class="vc-mod-chip vc-warn" onclick="moderateKick('timeout', 60)">⏱ 1m</button>
+                            <button type="button" class="vc-mod-chip vc-warn" onclick="moderateKick('timeout', 600)">⏱ 10m</button>
+                            <button type="button" class="vc-mod-chip vc-warn" onclick="moderateKick('timeout', 3600)">⏱ 1h</button>
+                        </div>
+                        <div class="vc-mod-grid vc-mod-grid-2">
+                            <button type="button" class="vc-mod-chip vc-warn" onclick="moderateKick('delete')">🗑 Delete</button>
+                            <button type="button" class="vc-mod-chip vc-danger" onclick="moderateKick('ban')">🔨 Ban User</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         `).appendTo('body');
     }
 
+    const slug = String(username || '').toLowerCase();
+    const kickUrl = `https://kick.com/${encodeURIComponent(slug)}`;
+    const nameColor = userColor ? ensureReadableColor(userColor, '#53FC18') : '#53FC18';
+
+    $('#kickCardBanner').css('background-image', '');
     $('#kickContextMenuAvatar').attr('src', profilePic || INLINE_KICK_FALLBACK_SVG);
-    $('#kickContextMenuUsername').text(username);
-    $('#kickContextMenuFollowDate').text('🤍 Loading...');
-    $('#kickContextMenuSubStatus').hide();
+    $('#kickContextMenuUsername').text(username).css('color', nameColor);
+    $('#kickContextMenuHandle').text(`@${slug}`);
+    $('#kickContextMenuRoles').empty();
+    $('#kickCardChannelLink, #kickCardQuickProfile').attr('href', kickUrl);
+    $('#kickContextMenuBio').hide().text('');
+    $('#kickContextMenuFollowDate').text('⏳ Loading profile…').removeClass('vc-chip-follow');
+    $('#kickContextMenuSubStatus, #kickContextMenuCreatedAt, #kickContextMenuFollowers').hide().text('');
 
-    positionMenuWithinViewport(menu, event ? event.pageX : 100, event ? event.pageY : 100);
+    const isKickModOwner = window.authorizedKickUser &&
+        typeof window.currentKickChannel === 'string' &&
+        window.authorizedKickUser.toLowerCase() === window.currentKickChannel.toLowerCase();
+    menu.find('.mod-only-kick').toggle(!!isKickModOwner);
 
-    const cacheKey = `${window.currentKickChannel}_${username}`;
+    renderRecentUserMessages($('#kickContextMenuRecentWrap'), $('#kickContextMenuRecentList'), 'kick', username);
+
+    const clickX = event ? event.pageX : 100;
+    const clickY = event ? event.pageY : 100;
+    positionMenuWithinViewport(menu, clickX, clickY);
+
+    const cacheKey = `${window.currentKickChannel}_${slug}`;
     const applyKickUserInfo = (data) => {
-        if (data.profilePic && !profilePic) $('#kickContextMenuAvatar').attr('src', data.profilePic);
-        if (data.followingSince) {
-            const date = new Date(data.followingSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-            $('#kickContextMenuFollowDate').text(`🤍 Following Since ${date}`);
-        } else {
-            $('#kickContextMenuFollowDate').text('🤍 Not Following');
+        if (!data || typeof data !== 'object') return;
+        if (data.profilePic && (!profilePic || profilePic.includes('default-avatar') || profilePic.startsWith('data:'))) {
+            $('#kickContextMenuAvatar').attr('src', data.profilePic);
         }
+        const safeBanner = sanitizeBannerCssUrl(data.banner);
+        if (safeBanner) {
+            $('#kickCardBanner').css('background-image', `url("${safeBanner}")`);
+        }
+        if (data.slug) {
+            const u = `https://kick.com/${encodeURIComponent(data.slug)}`;
+            $('#kickCardChannelLink, #kickCardQuickProfile').attr('href', u);
+        }
+        $('#kickContextMenuRoles').html(renderRoleBadgesHtml(data.roles || [], { isLive: data.isLive, banned: data.isBanned }));
+
+        if (data.bio && data.bio.trim()) {
+            $('#kickContextMenuBio').text(data.bio.trim()).show();
+        } else {
+            $('#kickContextMenuBio').hide();
+        }
+
+        if (data.followingSince) {
+            const age = formatAgeDuration(data.followingSince);
+            const dt = formatShortDate(data.followingSince);
+            $('#kickContextMenuFollowDate')
+                .text(`❤️ Following ${age ? age + ' · ' : ''}${dt}`)
+                .addClass('vc-chip-follow');
+        } else if (data.followUnavailable) {
+            $('#kickContextMenuFollowDate').text('🔒 Follow status unavailable').removeClass('vc-chip-follow');
+        } else {
+            $('#kickContextMenuFollowDate').text('🤍 Not Following').removeClass('vc-chip-follow');
+        }
+
         if (data.subscribedFor > 0) {
-            $('#kickContextMenuSubStatus').text(`⭐ Subbed for ${data.subscribedFor} Months`).show();
+            $('#kickContextMenuSubStatus').text(`⭐ Subbed ${data.subscribedFor}mo`).show();
         } else {
             $('#kickContextMenuSubStatus').hide();
+        }
+
+        if (data.createdAt) {
+            const acctAge = formatAgeDuration(data.createdAt);
+            const joined = formatShortDate(data.createdAt);
+            $('#kickContextMenuCreatedAt').text(`🎂 Joined ${joined}${acctAge ? ' (' + acctAge + ')' : ''}`).show();
+        }
+        if (typeof data.followers === 'number' && data.followers > 0) {
+            $('#kickContextMenuFollowers').text(`👥 ${formatCompactNumber(data.followers)} followers`).show();
+        }
+
+        if (menu.is(':visible')) {
+            positionMenuWithinViewport(menu, clickX, clickY);
         }
     };
 
@@ -388,7 +671,7 @@ window.showKickContextMenu = function (event, userId, messageId, username, profi
                     applyKickUserInfo(data);
                 }
             })
-            .catch(() => $('#kickContextMenuFollowDate').text('🤍 Not Following'));
+            .catch(() => $('#kickContextMenuFollowDate').text('🔒 Follow status unavailable'));
     }
 };
 
@@ -1119,6 +1402,7 @@ window.cancelRaid = function () {
 // 6. GLOBAL CLICK-OUTSIDE & SEARCH INPUT DELEGATION
 // ==========================================================================
 function initModerationListeners() {
+    $(document).off('click._modDismiss keydown._modDismiss');
     $(document).on('click._modDismiss', (e) => {
         const target = $(e.target);
         if (!target.closest('#twitchContextMenu').length) $('#twitchContextMenu').hide();
@@ -1126,6 +1410,11 @@ function initModerationListeners() {
         if (!target.closest('#emotePicker, #toggleEmotePickerBtn').length) $('#emotePicker').hide();
         if (!target.closest('#streamGameInput, #gameSearchResults').length) $('#gameSearchResults').hide();
         if (!target.closest('#raidChannelInput, #raidSearchResults').length) $('#raidSearchResults').hide();
+    });
+    $(document).on('keydown._modDismiss', (e) => {
+        if (e.key === 'Escape') {
+            $('#twitchContextMenu, #kickContextMenu, #emotePicker, #gameSearchResults, #raidSearchResults').hide();
+        }
     });
 
     $(document).on('input', '#streamGameInput', function () {

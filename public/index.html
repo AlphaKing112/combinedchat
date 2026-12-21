@@ -12,21 +12,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=48">
+    <link rel="stylesheet" href="style.css?v=49">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=48"></script>
-    <script src="js/utils.js?v=48"></script>
-    <script src="js/emotes.js?v=48"></script>
-    <script src="js/chat.js?v=48"></script>
-    <script src="js/overlay.js?v=48"></script>
-    <script src="js/platforms.js?v=48"></script>
-    <script src="js/moderation.js?v=48"></script>
-    <script src="js/polls.js?v=48"></script>
-    <script src="js/tabs.js?v=48"></script>
-    <script src="app.js?v=48"></script>
+    <script src="connection.js?v=49"></script>
+    <script src="js/utils.js?v=49"></script>
+    <script src="js/emotes.js?v=49"></script>
+    <script src="js/chat.js?v=49"></script>
+    <script src="js/overlay.js?v=49"></script>
+    <script src="js/platforms.js?v=49"></script>
+    <script src="js/moderation.js?v=49"></script>
+    <script src="js/polls.js?v=49"></script>
+    <script src="js/tabs.js?v=49"></script>
+    <script src="app.js?v=49"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -348,37 +348,79 @@
         </div>
     </div>
 
-    <!-- Twitch User Context Menu -->
-    <div id="twitchContextMenu" class="context-menu" style="display: none;">
-        <div class="context-menu-header" id="contextMenuHeader" style="display: flex; align-items: center; gap: 10px; text-align: left; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 5px;">
-            <img id="contextMenuAvatar" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='24' fill='%2323243a'/%3E%3C/svg%3E" style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid #9146FF; object-fit: cover;">
-            <div style="display: flex; flex-direction: column;">
-                <span id="contextMenuUsername" style="font-weight: bold; font-size: 1.1em; color: #fff;">Username</span>
-                <span id="contextMenuFollowDate" style="font-size: 0.85em; color: #ccc;">🤍 Loading...</span>
-                <span id="contextMenuSubStatus" style="font-size: 0.85em; color: #ccc; display: none;">⭐ Loading...</span>
+    <!-- Twitch Viewer Profile Card -->
+    <div id="twitchContextMenu" class="viewer-card viewer-card-twitch" style="display: none;">
+        <div class="vc-banner" id="twitchCardBanner">
+            <div class="vc-banner-overlay"></div>
+            <div class="vc-banner-top">
+                <span class="vc-platform-tag">Twitch</span>
+                <div class="vc-banner-btns">
+                    <a id="contextMenuChannelLink" href="https://twitch.tv" target="_blank" rel="noopener noreferrer" class="vc-banner-link" title="Open Twitch Channel">Channel ↗</a>
+                    <button type="button" class="vc-close-btn" onclick="closeViewerCards()" title="Close">✕</button>
+                </div>
             </div>
         </div>
-        <div class="context-menu-item" onclick="prepareReply()">Reply to Message</div>
-        <div class="context-menu-item mod-only-item" onclick="pinCurrentMessage()" style="color: #ffaa00;">Pin Message</div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('shoutout')">Shoutout</div>
-        <div class="context-menu-item mod-only-item" id="vipContextMenuItem" onclick="moderateTwitch('vip')">Give VIP</div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('warning')">Issue Warning</div>
-        <div class="mod-only-item" style="border-top: 1px solid #444; margin: 5px 0;"></div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('timeout', 60)" style="color: #ffaa00;">Timeout (1m)</div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('timeout', 600)" style="color: #ffaa00;">Timeout (10m)</div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('timeout', 3600)" style="color: #ffaa00;">Timeout (1h)</div>
-        <div class="mod-only-item" style="padding: 5px 10px; display: flex; gap: 5px;">
-            <input type="number" id="customTimeoutDuration" placeholder="Time" style="flex: 1; padding: 5px; border-radius: 4px; border: 1px solid #ffaa00; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; box-sizing: border-box; outline: none; width: 60px;" onclick="event.stopPropagation();">
-            <select id="customTimeoutUnit" style="padding: 5px; border-radius: 4px; border: 1px solid #ffaa00; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; outline: none;" onclick="event.stopPropagation();">
-                <option value="1">Secs</option>
-                <option value="60" selected>Mins</option>
-                <option value="3600">Hours</option>
-                <option value="86400">Days</option>
-            </select>
-            <button onclick="moderateTwitch('timeout', 'custom')" style="background: #ffaa00; color: #111; border: none; border-radius: 4px; padding: 0 10px; cursor: pointer; font-weight: bold; font-size: 0.9em;">Go</button>
+        <div class="vc-body">
+            <div class="vc-identity">
+                <div class="vc-avatar-wrap">
+                    <img id="contextMenuAvatar" class="vc-avatar" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='24' fill='%2323243a'/%3E%3C/svg%3E" alt="Avatar">
+                </div>
+                <div class="vc-name-col">
+                    <div class="vc-display-row">
+                        <span id="contextMenuUsername" class="vc-display-name">Username</span>
+                        <span id="contextMenuRoles" class="vc-roles"></span>
+                    </div>
+                    <div id="contextMenuHandle" class="vc-handle">@username</div>
+                </div>
+            </div>
+
+            <div id="contextMenuBio" class="vc-bio" style="display: none;"></div>
+
+            <div class="vc-meta-chips">
+                <span id="contextMenuFollowDate" class="vc-chip">⏳ Loading profile…</span>
+                <span id="contextMenuSubStatus" class="vc-chip vc-chip-sub" style="display: none;"></span>
+                <span id="contextMenuCreatedAt" class="vc-chip" style="display: none;"></span>
+                <span id="contextMenuFollowers" class="vc-chip" style="display: none;"></span>
+            </div>
+
+            <div id="contextMenuRecentWrap" class="vc-recent-wrap" style="display: none;">
+                <div class="vc-section-label">Recent in Chat</div>
+                <div id="contextMenuRecentList" class="vc-recent-list custom-scrollbar"></div>
+            </div>
+
+            <div class="vc-quick-actions">
+                <button type="button" class="vc-action-btn vc-action-primary" onclick="prepareReply()">↩ Reply</button>
+                <button type="button" class="vc-action-btn" onclick="mentionCurrentTwitchUser()">@ Mention</button>
+                <button type="button" class="vc-action-btn" onclick="copyCurrentTwitchUser()">📋 Copy</button>
+            </div>
+
+            <div class="vc-mod-section mod-only-item" style="display: none;">
+                <div class="vc-section-label">Moderation</div>
+                <div class="vc-timeout-row">
+                    <button type="button" class="vc-mod-chip vc-warn" onclick="moderateTwitch('timeout', 60)">⏱ 1m</button>
+                    <button type="button" class="vc-mod-chip vc-warn" onclick="moderateTwitch('timeout', 600)">⏱ 10m</button>
+                    <button type="button" class="vc-mod-chip vc-warn" onclick="moderateTwitch('timeout', 3600)">⏱ 1h</button>
+                    <div class="vc-custom-timeout" onclick="event.stopPropagation();">
+                        <input type="number" id="customTimeoutDuration" placeholder="#" min="1">
+                        <select id="customTimeoutUnit">
+                            <option value="1">s</option>
+                            <option value="60" selected>m</option>
+                            <option value="3600">h</option>
+                            <option value="86400">d</option>
+                        </select>
+                        <button type="button" onclick="moderateTwitch('timeout', 'custom')">Go</button>
+                    </div>
+                </div>
+                <div class="vc-mod-grid">
+                    <button type="button" class="vc-mod-chip vc-warn" onclick="moderateTwitch('delete')">🗑 Delete</button>
+                    <button type="button" class="vc-mod-chip" onclick="pinCurrentMessage()">📌 Pin</button>
+                    <button type="button" class="vc-mod-chip" onclick="moderateTwitch('warning')">⚠ Warn</button>
+                    <button type="button" class="vc-mod-chip" id="vipContextMenuItem" onclick="moderateTwitch('vip')">💎 VIP</button>
+                    <button type="button" class="vc-mod-chip" onclick="moderateTwitch('shoutout')">📣 SO</button>
+                    <button type="button" class="vc-mod-chip vc-danger" onclick="moderateTwitch('ban')">🔨 Ban</button>
+                </div>
+            </div>
         </div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('delete')" style="color: #ffaa00;">Delete Message</div>
-        <div class="context-menu-item mod-only-item" onclick="moderateTwitch('ban')" style="color: #ff5555; border-top: 1px solid #444; margin-top: 5px; padding-top: 5px;">Ban User</div>
     </div>
 
     <!-- Banned/Timed-out Users Modal -->

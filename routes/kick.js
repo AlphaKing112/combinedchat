@@ -385,21 +385,49 @@ function createKickRouter(io) {
         }
 
         try {
-            const data = (await fetchKickJson(
-                `https://kick.com/api/v2/channels/${encodeURIComponent(channel)}/users/${encodeURIComponent(username)}`,
-                6000
-            )) || {};
+            let userLookupOk = false;
+            const [userInChannel, userChannel] = await Promise.all([
+                fetchKickJson(
+                    `https://kick.com/api/v2/channels/${encodeURIComponent(channel)}/users/${encodeURIComponent(username)}`,
+                    6000
+                ).then((res) => {
+                    if (res && (res.id || res.username || 'following_since' in res)) userLookupOk = true;
+                    return res || {};
+                }).catch(() => ({})),
+                fetchKickJson(
+                    `https://kick.com/api/v2/channels/${encodeURIComponent(username)}`,
+                    5000
+                ).catch(() => ({}))
+            ]);
+
+            const data = userInChannel || {};
+            const ch = userChannel || {};
+            const roles = [];
+            if (data.is_staff) roles.push('Staff');
+            if (data.is_channel_owner) roles.push('Owner');
+            if (data.is_moderator) roles.push('Mod');
+            if (ch.verified) roles.push('Verified');
+
             return res.json({
-                profilePic: data.profile_pic || null,
+                username: data.username || ch.user?.username || username,
+                slug: data.slug || ch.slug || String(username).toLowerCase(),
+                profilePic: data.profile_pic || ch.user?.profile_pic || null,
+                banner: ch.banner_image?.url || ch.offline_banner_image?.src || null,
+                bio: ch.user?.bio || '',
+                followers: typeof ch.followers_count === 'number' ? ch.followers_count : (typeof ch.followersCount === 'number' ? ch.followersCount : null),
+                isLive: Boolean(ch.livestream && ch.livestream.is_live),
                 followingSince: data.following_since || null,
+                followUnavailable: !data.following_since && !userLookupOk,
                 subscribedFor: data.subscribed_for || 0,
-                createdAt: data.created_at || null,
-                isModerator: !!data.is_moderator,
-                isBanned: !!data.banned
+                createdAt: data.created_at || ch.user?.created_at || null,
+                isModerator: Boolean(data.is_moderator),
+                isChannelOwner: Boolean(data.is_channel_owner),
+                isBanned: Boolean(data.banned),
+                roles
             });
         } catch (e) {
             console.error(`[Kick UserInfo Error] for ${username} in ${channel}:`, e.message);
-            return res.json({ profilePic: null, followingSince: null, subscribedFor: 0, createdAt: null });
+            return res.json({ profilePic: null, followingSince: null, followUnavailable: true, subscribedFor: 0, createdAt: null, roles: [] });
         }
     });
 

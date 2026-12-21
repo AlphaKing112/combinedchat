@@ -1011,6 +1011,9 @@ function initPlatformListeners() {
         const badgeHtml = renderKickBadges(msg.sender?.badges || msg.badges);
         const messageHtml = renderKickMessage(msg.content);
         const replyHtml = msg.reply ? renderReplyHeaderHtml(msg.reply.username, msg.reply.content) : '';
+        if (typeof window.recordUserChatMessage === 'function') {
+            window.recordUserChatMessage('kick', rawUsername, msg.content);
+        }
 
         appendChatMessage(
             `<div class="kick-message kick-user-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="kick-msg-${safeMsgId}">
@@ -1022,6 +1025,7 @@ function initPlatformListeners() {
                    data-user-id="${escapeHtml(msg.sender?.id || '')}"
                    data-msg-id="${safeMsgId}"
                    data-username="${safeUsername}"
+                   data-user-color="${escapeHtml(color)}"
                    data-profile-pic="${safePic}">${safeUsername}:</b>
                 <span class="chat-message-text">${messageHtml}</span>
             </div>`,
@@ -1288,10 +1292,14 @@ function initPlatformListeners() {
         }
 
         const parsedMessage = parseTwitchEmotes(displayMessage, adjustedEmotes);
+        if (typeof window.recordUserChatMessage === 'function') {
+            window.recordUserChatMessage('twitch', rawUsername, displayMessage);
+        }
         const safeUserId = escapeHtml(tags['user-id'] || '');
         const safeRoomId = escapeHtml(tags['room-id'] || window.currentTwitchRoomId || '');
         const safeMsgId = escapeHtml(tags.id || '');
         const safeDisplayName = escapeHtml(displayName);
+        const safeRawLogin = escapeHtml(rawUsername);
         const subMonths = escapeHtml(tags['badge-info']?.subscriber || '');
 
         appendChatMessage(
@@ -1304,6 +1312,8 @@ function initPlatformListeners() {
                    data-room-id="${safeRoomId}"
                    data-msg-id="${safeMsgId}"
                    data-display-name="${safeDisplayName}"
+                   data-user-login="${safeRawLogin}"
+                   data-user-color="${escapeHtml(color)}"
                    data-is-vip="${tags.badges?.vip ? '1' : '0'}"
                    data-sub-months="${subMonths}"
                    data-profile-pic="${safePic}">${safeDisplayName}:</b>

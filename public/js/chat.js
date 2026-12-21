@@ -149,6 +149,41 @@ function scrollToBottom() {
 }
 window.scrollToBottom = scrollToBottom;
 
+// Bounded per-user session message history for the Viewer Profile Card (dashboard only)
+const recentUserMessages = new Map();
+const MAX_TRACKED_USERS = 250;
+const MAX_MESSAGES_PER_USER = 5;
+
+function recordUserChatMessage(platform, username, text) {
+    if (isObsOverlayPage() || !platform || !username || !text) return;
+    const key = `${String(platform).toLowerCase()}:${String(username).toLowerCase()}`;
+    let list = recentUserMessages.get(key);
+    if (!list) {
+        if (recentUserMessages.size >= MAX_TRACKED_USERS) {
+            const oldestKey = recentUserMessages.keys().next().value;
+            recentUserMessages.delete(oldestKey);
+        }
+        list = [];
+        recentUserMessages.set(key, list);
+    } else {
+        // Refresh recency
+        recentUserMessages.delete(key);
+        recentUserMessages.set(key, list);
+    }
+    const cleanText = String(text).replace(/\[emote:\d+:([^\]]+)\]/gi, '$1').trim().slice(0, 220);
+    if (!cleanText) return;
+    list.push({ text: cleanText, timestamp: Date.now() });
+    if (list.length > MAX_MESSAGES_PER_USER) list.shift();
+}
+window.recordUserChatMessage = recordUserChatMessage;
+
+function getUserRecentMessages(platform, username) {
+    if (!platform || !username) return [];
+    const key = `${String(platform).toLowerCase()}:${String(username).toLowerCase()}`;
+    return recentUserMessages.get(key) || [];
+}
+window.getUserRecentMessages = getUserRecentMessages;
+
 function initChatContainerHandlers() {
     const chat = $('.chatcontainer');
     const chatEl = chat[0];
@@ -210,7 +245,9 @@ function initChatContainerHandlers() {
                 $el.attr('data-display-name') || '',
                 $el.attr('data-is-vip') === '1',
                 $el.attr('data-sub-months') || '',
-                $el.attr('data-profile-pic') || ''
+                $el.attr('data-profile-pic') || '',
+                $el.attr('data-user-login') || '',
+                $el.attr('data-user-color') || ''
             );
         }
     });
@@ -223,7 +260,8 @@ function initChatContainerHandlers() {
                 $el.attr('data-user-id') || '',
                 $el.attr('data-msg-id') || '',
                 $el.attr('data-username') || '',
-                $el.attr('data-profile-pic') || ''
+                $el.attr('data-profile-pic') || '',
+                $el.attr('data-user-color') || ''
             );
         }
     });

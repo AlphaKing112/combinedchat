@@ -378,44 +378,93 @@ function createTwitchRouter(io) {
         }
     });
 
-    // TWITCH USERINFO ENDPOINT
+    // TWITCH USERINFO ENDPOINT (Rich Viewer Card: Helix + IVR fallback so profiles work even without login)
     router.get('/api/twitch/userinfo', async (req, res) => {
         const { broadcasterId, userId, broadcasterLogin, userLogin } = req.query;
         const headers = getUserAuthHeaders();
-        if (!broadcasterId || !userId || !headers) {
+        const cleanUserLogin = String(userLogin || '').trim().replace(/^@/, '').toLowerCase();
+        const cleanBroadcasterLogin = String(broadcasterLogin || '').trim().replace(/^#/, '').toLowerCase();
+
+        if (!userId && !cleanUserLogin) {
             return res.json({ profilePic: null, followDate: null });
         }
 
         try {
-            const profilePromise = twitchHttp.get(
-                `https://api.twitch.tv/helix/users?id=${encodeURIComponent(userId)}`,
-                { headers }
-            )
-                .then(r => r.data?.data?.[0]?.profile_image_url || null)
-                .catch(() => null);
+            const helixUserPromise = (headers && (userId || cleanUserLogin))
+                ? twitchHttp.get(
+                    userId
+                        ? `https://api.twitch.tv/helix/users?id=${encodeURIComponent(userId)}`
+                        : `https://api.twitch.tv/helix/users?login=${encodeURIComponent(cleanUserLogin)}`,
+                    { headers, timeout: 4500 }
+                ).then(r => r.data?.data?.[0] || null).catch(() => null)
+                : Promise.resolve(null);
 
-            const followPromise = twitchHttp.get(
-                `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${encodeURIComponent(broadcasterId)}&user_id=${encodeURIComponent(userId)}`,
-                { headers }
-            )
-                .then(r => r.data?.data?.[0]?.followed_at || null)
-                .catch(async () => {
-                    if (broadcasterLogin && userLogin) {
-                        try {
-                            const ivrRes = await twitchHttp.get(
-                                `https://api.ivr.fi/v2/twitch/subage/${encodeURIComponent(userLogin)}/${encodeURIComponent(broadcasterLogin)}`,
-                                { timeout: 4000 }
-                            );
-                            return ivrRes.data?.followedAt || null;
-                        } catch (e) {
-                            return null;
-                        }
-                    }
-                    return null;
-                });
+            const ivrUserPromise = (cleanUserLogin || userId)
+                ? twitchHttp.get(
+                    cleanUserLogin
+                        ? `https://api.ivr.fi/v2/twitch/user?login=${encodeURIComponent(cleanUserLogin)}`
+                        : `https://api.ivr.fi/v2/twitch/user?id=${encodeURIComponent(userId)}`,
+                    { headers: { 'User-Agent': 'CombinedChat/1.0' }, timeout: 4500 }
+                ).then(r => (Array.isArray(r.data) ? r.data[0] : r.data) || null).catch(() => null)
+                : Promise.resolve(null);
 
-            const [profilePic, followDate] = await Promise.all([profilePromise, followPromise]);
-            return res.json({ profilePic, followDate });
+            const helixFollowPromise = (headers && broadcasterId && userId)
+                ? twitchHttp.get(
+                    `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${encodeURIComponent(broadcasterId)}&user_id=${encodeURIComponent(userId)}`,
+                    { headers, timeout: 4500 }
+                ).then(r => ({ ok: true, followedAt: r.data?.data?.[0]?.followed_at || null }))
+                 .catch(() => ({ ok: false, followedAt: null }))
+                : Promise.resolve({ ok: false, followedAt: null });
+
+            const ivrSubagePromise = (cleanBroadcasterLogin && cleanUserLogin)
+                ? twitchHttp.get(
+                    `https://api.ivr.fi/v2/twitch/subage/${encodeURIComponent(cleanUserLogin)}/${encodeURIComponent(cleanBroadcasterLogin)}`,
+                    { headers: { 'User-Agent': 'CombinedChat/1.0' }, timeout: 4500 }
+                ).then(r => r.data || null).catch(() => null)
+                : Promise.resolve(null);
+
+            const [helixUser, ivrUser, helixFollow, ivrSubage] = await Promise.all([
+                helixUserPromise,
+                ivrUserPromise,
+                helixFollowPromise,
+                ivrSubagePromise
+            ]);
+
+            const followDate = helixFollow.followedAt || ivrSubage?.followedAt || null;
+            const followHidden = !followDate && (Boolean(ivrSubage?.statusHidden) || !helixFollow.ok);
+
+            const roles = [];
+            const bType = helixUser?.broadcaster_type || '';
+            if (ivrUser?.roles?.isStaff) roles.push('Staff');
+            if (ivrUser?.roles?.isPartner || bType === 'partner') roles.push('Partner');
+            else if (ivrUser?.roles?.isAffiliate || bType === 'affiliate') roles.push('Affiliate');
+            if (ivrUser?.verifiedBot) roles.push('Verified Bot');
+
+            const subInfo = ivrSubage && (ivrSubage.cumulative?.months || ivrSubage.meta)
+                ? {
+                    months: ivrSubage.cumulative?.months || 0,
+                    streak: ivrSubage.streak?.months || 0,
+                    tier: ivrSubage.meta?.tier || '',
+                    type: ivrSubage.meta?.type || '',
+                    isFounder: Boolean(ivrSubage.meta?.giftMeta ? false : ivrSubage.founder)
+                }
+                : null;
+
+            return res.json({
+                login: helixUser?.login || ivrUser?.login || cleanUserLogin || '',
+                displayName: helixUser?.display_name || ivrUser?.displayName || '',
+                profilePic: helixUser?.profile_image_url || ivrUser?.logo || null,
+                banner: ivrUser?.banner || helixUser?.offline_image_url || null,
+                bio: helixUser?.description || ivrUser?.bio || '',
+                createdAt: helixUser?.created_at || ivrUser?.createdAt || null,
+                followers: typeof ivrUser?.followers === 'number' ? ivrUser.followers : null,
+                chatColor: ivrUser?.chatColor || null,
+                banned: Boolean(ivrUser?.banned),
+                roles,
+                followDate,
+                followHidden,
+                subInfo
+            });
         } catch (err) {
             console.error('[Twitch] Userinfo error:', err.message);
             return sendError(res, 500, err.message);
