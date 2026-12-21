@@ -121,7 +121,28 @@ a:hover {
     transition: box-shadow 0.3s;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.chatcontainer > :first-child,
+.eventcontainer > :first-child {
+    margin-top: auto;
+}
+
+.chatcontainer::-webkit-scrollbar {
+    width: 8px;
+}
+.chatcontainer::-webkit-scrollbar-track {
+    background: rgba(15, 16, 26, 0.5);
+}
+.chatcontainer::-webkit-scrollbar-thumb {
+    background: #3d425c;
+    border-radius: 4px;
+}
+.chatcontainer::-webkit-scrollbar-thumb:hover {
+    background: #58a6ff;
 }
 .chatcontainer:hover {
     box-shadow: 0 4px 32px #58a6ff44;
