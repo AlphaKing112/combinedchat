@@ -387,13 +387,13 @@ function renderOverlayLivePreview(settings) {
         rowBase = `padding:0.35em 0.6em;margin:0.22em 0;border-radius:8px;background:${hexToRgba(rawBg, 0.94)};border:1px solid rgba(255,255,255,0.08);box-shadow:0 2px 8px rgba(0,0,0,0.4);`;
     }
 
-    const sampleBroadcaster = 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309d08001a0/3';
+    const sampleBroadcaster = 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/3';
     const sampleMod = 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3';
     const textStyle = `text-shadow:${shadow};color:${s.fontColor};`;
 
     preview.innerHTML = `
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#9146FF')}">
-            <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super clean now!</span>
+            <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster" onerror="this.style.display='none'"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod" onerror="this.style.display='none'"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super clean now!</span>
         </div>
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#53FC18')}">
             <span style="${iconStyle}">${PLATFORM_SVG.kick}</span>${avatarHtml('#16a34a', 'K')}<b class="chat-username" style="color:#53FC18;text-shadow:${shadow};">KickViewer:</b><span style="${textStyle}">Logos and badges are razor sharp</span>

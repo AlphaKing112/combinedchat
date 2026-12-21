@@ -250,7 +250,7 @@ function renderKickBadges(badges) {
         const safeSrc = sanitizeUrl(src);
         if (!safeSrc) return '';
         const badgeTitle = escapeHtml(b.title || b.name || b.text || (b.count ? `${b.count}-Month Subscriber` : badgeType));
-        return `<img src="${safeSrc}" alt="${badgeTitle}" class="kick-badge" title="${badgeTitle}">`;
+        return `<img src="${safeSrc}" alt="${badgeTitle}" class="kick-badge" title="${badgeTitle}" onerror="this.style.display='none'">`;
     }).join('');
     return imgs ? `<span class="chat-badges">${imgs}</span>` : '';
 }
@@ -289,27 +289,27 @@ function connectKickChannel(rawInput) {
 // 2. TWITCH BADGES (O(1) Indexed Map) & EMOTES
 // ==========================================================================
 const DEFAULT_TWITCH_BADGES = {
-    broadcaster: 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309d08001a0/3',
+    broadcaster: 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/3',
     moderator: 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3',
     vip: 'https://static-cdn.jtvnw.net/badges/v1/b817aba4-fad8-49e2-b88a-7cc744dfa6ec/3',
-    subscriber: 'https://static-cdn.jtvnw.net/badges/v1/5884558c-5cad-4ad3-92d6-a9ce79ab7904/3',
-    founder: 'https://static-cdn.jtvnw.net/badges/v1/09d93036-e7ce-431c-9a9e-7044297133f2/3',
+    subscriber: 'https://static-cdn.jtvnw.net/badges/v1/5d9f2208-5dd8-11e7-8513-2ff4adfae661/3',
+    founder: 'https://static-cdn.jtvnw.net/badges/v1/511b78a9-ab37-472f-9569-457753bbe7d3/3',
     partner: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/3',
     verified: 'https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/3',
-    turbo: 'https://static-cdn.jtvnw.net/badges/v1/bd444ec6-8f34-4bf9-9f4f-2af34d38767c/3',
-    prime: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/3',
-    premium: 'https://static-cdn.jtvnw.net/badges/v1/a1a0c10a-ab46-4540-9742-00a223878293/3',
-    artist: 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/3',
-    'artist-badge': 'https://static-cdn.jtvnw.net/badges/v1/4500a716-34e0-49e8-8b9f-16c4c017d235/3',
-    'sub-gifter': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/3',
-    'sub-gift-leader': 'https://static-cdn.jtvnw.net/badges/v1/f1d830a6-e01e-4ce1-97b7-578d37a28e75/3',
-    bits: 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/3',
-    'bits-leader': 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-9d0b-80fb7a7ff9bc/3',
-    staff: 'https://static-cdn.jtvnw.net/badges/v1/d97c37bd-a6f5-4c38-8f57-4e4bef889344/3',
-    admin: 'https://static-cdn.jtvnw.net/badges/v1/9ef7e029-4ce3-4d69-94b7-d15e10034a78/3',
-    global_mod: 'https://static-cdn.jtvnw.net/badges/v1/9384c43f-4ce7-4e94-b2a1-358079010049/3',
-    no_video: 'https://static-cdn.jtvnw.net/badges/v1/1b58535b-16bb-49e3-8556-9a259c40391d/3',
-    no_audio: 'https://static-cdn.jtvnw.net/badges/v1/aef2cd08-f292-42c6-832a-f14f2974c335/3'
+    turbo: 'https://static-cdn.jtvnw.net/badges/v1/bd444ec6-8f34-4bf9-91f4-af1e3428d80f/3',
+    prime: 'https://static-cdn.jtvnw.net/badges/v1/bbbe0db0-a598-423e-86d0-f9fb98ca1933/3',
+    premium: 'https://static-cdn.jtvnw.net/badges/v1/bbbe0db0-a598-423e-86d0-f9fb98ca1933/3',
+    artist: 'https://static-cdn.jtvnw.net/badges/v1/4300a897-03dc-4e83-8c0e-c332fee7057f/3',
+    'artist-badge': 'https://static-cdn.jtvnw.net/badges/v1/4300a897-03dc-4e83-8c0e-c332fee7057f/3',
+    'sub-gifter': 'https://static-cdn.jtvnw.net/badges/v1/a5ef6c17-2e5b-4d8f-9b80-2779fd722414/3',
+    'sub-gift-leader': 'https://static-cdn.jtvnw.net/badges/v1/21656088-7da2-4467-acd2-55220e1f45ad/3',
+    bits: 'https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-24f9-4a82-a852-2f475b59411c/3',
+    'bits-leader': 'https://static-cdn.jtvnw.net/badges/v1/8bedf8c3-7a6d-4df2-b62f-791b96a5dd31/3',
+    staff: 'https://static-cdn.jtvnw.net/badges/v1/d97c37bd-a6f5-4c38-8f57-4e4bef88af34/3',
+    admin: 'https://static-cdn.jtvnw.net/badges/v1/9ef7e029-4cdf-4d4d-a0d5-e2b3fb2583fe/3',
+    global_mod: 'https://static-cdn.jtvnw.net/badges/v1/9384c43e-4ce7-4e94-b2a1-b93656896eba/3',
+    no_video: 'https://static-cdn.jtvnw.net/badges/v1/199a0dba-58f3-494e-a7fc-1fa0a1001fb8/3',
+    no_audio: 'https://static-cdn.jtvnw.net/badges/v1/aef2cd08-f29b-45a1-8c12-d44d7fd5e6f0/3'
 };
 
 let twitchBadgeIndex = { roomId: null, channel: new Map(), global: new Map() };
@@ -1226,7 +1226,7 @@ function initPlatformListeners() {
             for (const [badgeId, version] of Object.entries(tags.badges)) {
                 const badgeUrl = getTwitchBadgeUrl(badgeId, version) || DEFAULT_TWITCH_BADGES.subscriber;
                 const safeBadgeId = escapeHtml(badgeId);
-                badgeImgs += `<img src="${sanitizeUrl(badgeUrl)}" class="twitch-badge-icon" alt="${safeBadgeId}" title="${safeBadgeId}">`;
+                badgeImgs += `<img src="${sanitizeUrl(badgeUrl)}" class="twitch-badge-icon" alt="${safeBadgeId}" title="${safeBadgeId}" onerror="this.style.display='none'">`;
             }
         }
         const badgeHtml = badgeImgs ? `<span class="chat-badges">${badgeImgs}</span>` : '';
