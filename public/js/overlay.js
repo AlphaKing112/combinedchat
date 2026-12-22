@@ -16,11 +16,19 @@ const ALLOWED_OVERLAY_FONTS = new Set([
 ]);
 
 const ALLOWED_OVERLAY_ANIMATIONS = new Set([
-    '', 'anim-popIn', 'anim-slideIn', 'anim-fadeIn', 'anim-bounceIn',
+    '', 'anim-smoothUp', 'anim-popIn', 'anim-slideIn', 'anim-fadeIn', 'anim-bounceIn',
     'anim-zoomIn', 'anim-flipIn', 'anim-rotateIn', 'anim-swingIn', 'anim-rollIn'
 ]);
 
 const ALLOWED_OVERLAY_STYLES = new Set(['transparent', 'glass', 'pills', 'solid']);
+
+const ALLOWED_EMOTE_SIZES = new Set(['1.25em', '1.55em', '1.95em', '2.35em']);
+
+const OVERLAY_SPACING_PRESETS = {
+    compact: { lineHeight: '1.32', cardPad: '0.24em 0.54em', pillPad: '0.22em 0.6em', transPad: '0.1em 0.28em', margin: '0.14em 0' },
+    normal: { lineHeight: '1.45', cardPad: '0.38em 0.65em', pillPad: '0.32em 0.72em', transPad: '0.18em 0.35em', margin: '0.28em 0' },
+    spacious: { lineHeight: '1.58', cardPad: '0.5em 0.8em', pillPad: '0.44em 0.86em', transPad: '0.28em 0.42em', margin: '0.42em 0' }
+};
 
 const OVERLAY_SHADOW_PRESETS = {
     crisp: '0 1px 2px rgba(0,0,0,0.95), 1px 0 1px rgba(0,0,0,0.9), -1px 0 1px rgba(0,0,0,0.9), 0 -1px 1px rgba(0,0,0,0.9), 0 2px 6px rgba(0,0,0,0.75)',
@@ -105,6 +113,13 @@ function applyDynamicOverlaySettings(newSettings) {
 
     const fontColor = s.fontColor ? sanitizeCssColor(s.fontColor, '#ffffff') : '#ffffff';
     const fontSize = sanitizeCssSize(s.fontSize) || '1.3em';
+    const emoteSize = s.emoteSize && ALLOWED_EMOTE_SIZES.has(s.emoteSize)
+        ? s.emoteSize
+        : (sanitizeCssSize(s.emoteSize) || '1.55em');
+    const spacingKey = (s.messageSpacing && Object.prototype.hasOwnProperty.call(OVERLAY_SPACING_PRESETS, s.messageSpacing))
+        ? s.messageSpacing
+        : 'normal';
+    const sp = OVERLAY_SPACING_PRESETS[spacingKey];
     const fontFamily = s.fontFamily && ALLOWED_OVERLAY_FONTS.has(s.fontFamily) ? s.fontFamily : "'Inter', sans-serif";
     const fw = sanitizeCssWeight(s.fontWeight);
     const shadow = sanitizeTextShadow(s.textShadowPreset || s.textShadow) || OVERLAY_SHADOW_PRESETS.crisp;
@@ -126,44 +141,84 @@ function applyDynamicOverlaySettings(newSettings) {
                 background: transparent !important;
                 box-shadow: none !important;
                 border: none !important;
-                padding: 0.18em 0.35em !important;
-                margin: 0.16em 0 !important;
+                padding: ${sp.transPad} !important;
+                margin: ${sp.margin} !important;
                 border-radius: 0 !important;
+            }
+            .twitch-message.is-first-msg {
+                background: linear-gradient(90deg, rgba(34, 211, 238, 0.2), rgba(34, 211, 238, 0.04)) !important;
+                border-left: 3px solid #22d3ee !important;
+                border-radius: 8px !important;
+                padding: ${sp.cardPad} !important;
+            }
+            .twitch-message.is-highlighted-msg {
+                background: linear-gradient(90deg, rgba(145, 70, 255, 0.34), rgba(145, 70, 255, 0.08)) !important;
+                border-left: 3px solid #a855f7 !important;
+                border-radius: 8px !important;
+                padding: ${sp.cardPad} !important;
+            }
+            .twitch-message.is-cheer-msg {
+                background: linear-gradient(90deg, rgba(251, 191, 36, 0.26), rgba(251, 191, 36, 0.05)) !important;
+                border-left: 3px solid #fbbf24 !important;
+                border-radius: 8px !important;
+                padding: ${sp.cardPad} !important;
             }
         `;
     } else if (cardStyle === 'glass') {
         cardCss = `
             .tiktok-message, .kick-message, .twitch-message, .eventcontainer > div, .kick-gifted-sub, .kick-gifted-sub-item {
-                background: ${hexToRgba(rawBg, 0.72)} !important;
-                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                background: linear-gradient(180deg, ${hexToRgba(rawBg, 0.8)} 0%, ${hexToRgba(rawBg, 0.68)} 100%) !important;
+                border: 1px solid rgba(255, 255, 255, 0.11) !important;
                 border-left: 3px solid rgba(255, 255, 255, 0.35) !important;
                 border-radius: 10px !important;
-                padding: 0.38em 0.65em !important;
-                margin: 0.28em 0 !important;
-                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
-                backdrop-filter: blur(8px) !important;
+                padding: ${sp.cardPad} !important;
+                margin: ${sp.margin} !important;
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
             }
             .twitch-message { border-left-color: #9146FF !important; }
             .kick-message { border-left-color: #53FC18 !important; }
             .tiktok-message { border-left-color: #FE2C55 !important; }
+            .twitch-message.is-first-msg {
+                border-left-color: #22d3ee !important;
+                background: linear-gradient(135deg, rgba(22, 78, 99, 0.72), ${hexToRgba(rawBg, 0.74)}) !important;
+            }
+            .twitch-message.is-highlighted-msg {
+                border-left-color: #c084fc !important;
+                background: linear-gradient(135deg, rgba(126, 34, 206, 0.72), ${hexToRgba(rawBg, 0.78)}) !important;
+            }
+            .twitch-message.is-cheer-msg {
+                border-left-color: #fbbf24 !important;
+                background: linear-gradient(135deg, rgba(161, 98, 7, 0.64), ${hexToRgba(rawBg, 0.78)}) !important;
+            }
         `;
     } else if (cardStyle === 'pills') {
         cardCss = `
             .tiktok-message, .kick-message, .twitch-message, .eventcontainer > div, .kick-gifted-sub, .kick-gifted-sub-item {
                 width: fit-content !important;
                 max-width: 100% !important;
-                background: ${hexToRgba(rawBg, 0.78)} !important;
-                border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: linear-gradient(180deg, ${hexToRgba(rawBg, 0.85)} 0%, ${hexToRgba(rawBg, 0.74)} 100%) !important;
+                border: 1px solid rgba(255, 255, 255, 0.13) !important;
                 border-left: 3px solid rgba(255, 255, 255, 0.35) !important;
                 border-radius: 14px !important;
-                padding: 0.32em 0.72em !important;
-                margin: 0.25em 0 !important;
-                box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42) !important;
-                backdrop-filter: blur(8px) !important;
+                padding: ${sp.pillPad} !important;
+                margin: ${sp.margin} !important;
+                box-shadow: 0 3px 12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
             }
             .twitch-message { border-left-color: #9146FF !important; }
             .kick-message { border-left-color: #53FC18 !important; }
             .tiktok-message { border-left-color: #FE2C55 !important; }
+            .twitch-message.is-first-msg {
+                border-left-color: #22d3ee !important;
+                background: linear-gradient(135deg, rgba(22, 78, 99, 0.76), ${hexToRgba(rawBg, 0.8)}) !important;
+            }
+            .twitch-message.is-highlighted-msg {
+                border-left-color: #c084fc !important;
+                background: linear-gradient(135deg, rgba(126, 34, 206, 0.76), ${hexToRgba(rawBg, 0.82)}) !important;
+            }
+            .twitch-message.is-cheer-msg {
+                border-left-color: #fbbf24 !important;
+                background: linear-gradient(135deg, rgba(161, 98, 7, 0.68), ${hexToRgba(rawBg, 0.82)}) !important;
+            }
         `;
     } else {
         // Solid cards
@@ -172,10 +227,13 @@ function applyDynamicOverlaySettings(newSettings) {
                 background: ${hexToRgba(rawBg, 0.94)} !important;
                 border: 1px solid rgba(255, 255, 255, 0.08) !important;
                 border-radius: 8px !important;
-                padding: 0.38em 0.65em !important;
-                margin: 0.25em 0 !important;
+                padding: ${sp.cardPad} !important;
+                margin: ${sp.margin} !important;
                 box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
             }
+            .twitch-message.is-first-msg { border-left: 3px solid #22d3ee !important; }
+            .twitch-message.is-highlighted-msg { border-left: 3px solid #c084fc !important; }
+            .twitch-message.is-cheer-msg { border-left: 3px solid #fbbf24 !important; }
         `;
     }
 
@@ -186,7 +244,7 @@ function applyDynamicOverlaySettings(newSettings) {
             font-size: ${fontSize} !important;
             font-family: ${fontFamily} !important;
             font-weight: ${fw} !important;
-            line-height: 1.45 !important;
+            line-height: ${sp.lineHeight} !important;
             -webkit-font-smoothing: antialiased !important;
             text-rendering: optimizeLegibility !important;
         }
@@ -196,6 +254,10 @@ function applyDynamicOverlaySettings(newSettings) {
                 -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 8%, #000 16%, #000 100%) !important;
                 mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 8%, #000 16%, #000 100%) !important;
             ` : '-webkit-mask-image: none !important; mask-image: none !important;'}
+        }
+        .eventcontainer > div {
+            flex-shrink: 0 !important;
+            contain: layout style !important;
         }
         .miniprofilepicture {
             display: ${showAvatars ? 'inline-block' : 'none'} !important;
@@ -235,7 +297,7 @@ function applyDynamicOverlaySettings(newSettings) {
             word-break: break-word !important;
         }
         .chat-emote, .emote-img, .kick-emote {
-            height: 1.55em !important;
+            height: ${emoteSize} !important;
             width: auto !important;
             vertical-align: -0.34em !important;
             margin: 0 0.08em !important;
@@ -263,6 +325,23 @@ function applyDynamicOverlaySettings(newSettings) {
         .eventcontainer b, .eventcontainer span, .eventcontainer .chat-message-text {
             text-shadow: ${shadow} !important;
         }
+        .eventcontainer .chat-event-tags-row {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 0.3em !important;
+            margin-bottom: 0.2em !important;
+        }
+        .eventcontainer .chat-event-tag {
+            font-size: 0.68em !important;
+            font-weight: 800 !important;
+            padding: 0.1em 0.55em !important;
+            border-radius: 999px !important;
+            text-shadow: none !important;
+        }
+        .eventcontainer .chat-tag-first { color: #7eeeff !important; }
+        .eventcontainer .chat-tag-highlight { color: #eadbff !important; }
+        .eventcontainer .chat-tag-cheer { color: #fde68a !important; }
         .eventcontainer .chat-reply-header {
             display: flex !important;
             align-items: center !important;
@@ -315,9 +394,13 @@ function applyDynamicOverlaySettings(newSettings) {
     }
 
     if (anim) {
+        const animTiming = anim === 'anim-smoothUp'
+            ? '0.28s cubic-bezier(0.22, 1, 0.36, 1)'
+            : '0.38s cubic-bezier(0.175, 0.885, 0.32, 1.15)';
         styleCss += `
             .tiktok-message, .kick-message, .twitch-message, .eventcontainer > div, .kick-gifted-sub, .kick-gifted-sub-item {
-                animation: ${anim} 0.42s cubic-bezier(0.175, 0.885, 0.32, 1.2) forwards !important;
+                animation: ${anim} ${animTiming} forwards !important;
+                will-change: transform, opacity;
             }
         `;
     }
@@ -411,6 +494,8 @@ function collectOverlaySettingsFromForm() {
         transparent,
         fontFamily: document.getElementById('overlayFont')?.value || "'Inter', sans-serif",
         fontSize: document.getElementById('overlayFontSize')?.value || '1.3em',
+        emoteSize: document.getElementById('overlayEmoteSize')?.value || '1.55em',
+        messageSpacing: document.getElementById('overlayMessageSpacing')?.value || 'normal',
         textShadowPreset: document.getElementById('overlayTextShadow')?.value || 'crisp',
         animation: document.getElementById('overlayAnimation')?.value || '',
         disappear: document.getElementById('overlayDisappear')?.value || '0',
@@ -438,6 +523,8 @@ function renderOverlayLivePreview(settings) {
     const showIcons = isSettingEnabled(s.showPlatformIcons, true);
     const showBadges = isSettingEnabled(s.showBadges, true);
     const showAvatars = isSettingEnabled(s.showAvatars, false);
+    const emoteSize = s.emoteSize && ALLOWED_EMOTE_SIZES.has(s.emoteSize) ? s.emoteSize : '1.55em';
+    const sp = OVERLAY_SPACING_PRESETS[s.messageSpacing] || OVERLAY_SPACING_PRESETS.normal;
 
     // Clamp preview font size slightly so XX-Large still fits nicely inside the compact preview box
     const sizeScaleMap = {
@@ -452,6 +539,7 @@ function renderOverlayLivePreview(settings) {
 
     preview.style.fontFamily = s.fontFamily;
     preview.style.fontSize = previewSize;
+    preview.style.lineHeight = sp.lineHeight;
     preview.style.color = s.fontColor;
 
     const iconStyle = showIcons ? '' : 'display:none;';
@@ -460,29 +548,32 @@ function renderOverlayLivePreview(settings) {
         ? `<span class="preview-avatar" style="background:${bg};">${letter}</span>`
         : '';
 
-    let rowBase = 'padding:0.2em 0.35em;margin:0.18em 0;border-radius:0;background:transparent;border:none;';
+    let rowBase = `padding:${sp.transPad};margin:${sp.margin};border-radius:0;background:transparent;border:none;`;
     if (cardStyle === 'glass') {
-        rowBase = `padding:0.35em 0.6em;margin:0.24em 0;border-radius:10px;background:${hexToRgba(rawBg, 0.72)};border:1px solid rgba(255,255,255,0.1);border-left:3px solid ACCENT;box-shadow:0 3px 10px rgba(0,0,0,0.35);`;
+        rowBase = `padding:${sp.cardPad};margin:${sp.margin};border-radius:10px;background:linear-gradient(180deg, ${hexToRgba(rawBg, 0.8)} 0%, ${hexToRgba(rawBg, 0.68)} 100%);border:1px solid rgba(255,255,255,0.11);border-left:3px solid ACCENT;box-shadow:0 3px 10px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);`;
     } else if (cardStyle === 'pills') {
-        rowBase = `width:fit-content;max-width:100%;padding:0.28em 0.65em;margin:0.22em 0;border-radius:14px;background:${hexToRgba(rawBg, 0.78)};border:1px solid rgba(255,255,255,0.12);border-left:3px solid ACCENT;box-shadow:0 3px 10px rgba(0,0,0,0.38);`;
+        rowBase = `width:fit-content;max-width:100%;padding:${sp.pillPad};margin:${sp.margin};border-radius:14px;background:linear-gradient(180deg, ${hexToRgba(rawBg, 0.85)} 0%, ${hexToRgba(rawBg, 0.74)} 100%);border:1px solid rgba(255,255,255,0.13);border-left:3px solid ACCENT;box-shadow:0 3px 10px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);`;
     } else if (cardStyle === 'solid') {
-        rowBase = `padding:0.35em 0.6em;margin:0.22em 0;border-radius:8px;background:${hexToRgba(rawBg, 0.94)};border:1px solid rgba(255,255,255,0.08);box-shadow:0 2px 8px rgba(0,0,0,0.4);`;
+        rowBase = `padding:${sp.cardPad};margin:${sp.margin};border-radius:8px;background:${hexToRgba(rawBg, 0.94)};border:1px solid rgba(255,255,255,0.08);box-shadow:0 2px 8px rgba(0,0,0,0.4);`;
     }
 
     const sampleBroadcaster = 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/3';
     const sampleMod = 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3';
+    const sampleEmote = 'https://static-cdn.jtvnw.net/emoticons/v2/425618/default/dark/3.0';
     const textStyle = `text-shadow:${shadow};color:${s.fontColor};`;
+    const emoteInlineStyle = `height:${emoteSize};width:auto;vertical-align:-0.32em;margin:0 0.08em;`;
 
     preview.innerHTML = `
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#9146FF')}">
-            <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster" onerror="this.style.display='none'"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod" onerror="this.style.display='none'"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super clean now!</span>
+            <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster" onerror="this.style.display='none'"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod" onerror="this.style.display='none'"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super crisp <img src="${sampleEmote}" alt="LUL" style="${emoteInlineStyle}" onerror="this.style.display='none'"></span>
         </div>
         <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#53FC18')}">
-            <span class="chat-reply-header" style="text-shadow:${shadow};"><span class="chat-reply-arrow">↩</span><span class="chat-reply-user" style="color:#7bff4d;">@Lazesk</span><span class="chat-reply-preview">Chat overlay looks super clean now!</span></span>
+            <span class="chat-reply-header" style="text-shadow:${shadow};"><span class="chat-reply-arrow">↩</span><span class="chat-reply-user" style="color:#7bff4d;">@Lazesk</span><span class="chat-reply-preview">Chat overlay looks super crisp</span></span>
             <span style="${iconStyle}">${PLATFORM_SVG.kick}</span>${avatarHtml('#16a34a', 'K')}<b class="chat-username" style="color:#53FC18;text-shadow:${shadow};">KickViewer:</b><span style="${textStyle}">Logos, badges &amp; replies are razor sharp</span>
         </div>
-        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#FE2C55')}">
-            <span style="${iconStyle}">${PLATFORM_SVG.tiktok}</span>${avatarHtml('#FE2C55', 'T')}<b class="chat-username" style="color:#ff7aa2;text-shadow:${shadow};">TikTokFan:</b><span style="${textStyle}">W stream 🔥</span>
+        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#22d3ee')}">
+            <div class="chat-event-tags-row"><span class="chat-event-tag chat-tag-first">✨ First-Time Chatter</span></div>
+            <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#22d3ee', 'N')}<b class="chat-username" style="color:#7eeeff;text-shadow:${shadow};">NewViewer:</b><span style="${textStyle}">First time here, W stream 🔥</span>
         </div>
     `;
 }
@@ -538,6 +629,12 @@ function loadOverlaySettings() {
                 document.getElementById('overlayFont').value = fontVal === 'Inter, sans-serif' ? "'Inter', sans-serif" : fontVal;
             }
             if (settings.fontSize) document.getElementById('overlayFontSize').value = settings.fontSize;
+            if (settings.emoteSize && document.getElementById('overlayEmoteSize')) {
+                document.getElementById('overlayEmoteSize').value = settings.emoteSize;
+            }
+            if (settings.messageSpacing && document.getElementById('overlayMessageSpacing')) {
+                document.getElementById('overlayMessageSpacing').value = settings.messageSpacing;
+            }
             if (settings.textShadowPreset && document.getElementById('overlayTextShadow')) {
                 document.getElementById('overlayTextShadow').value = settings.textShadowPreset;
             }

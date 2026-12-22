@@ -12,21 +12,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=50">
+    <link rel="stylesheet" href="style.css?v=51">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=50"></script>
-    <script src="js/utils.js?v=50"></script>
-    <script src="js/emotes.js?v=50"></script>
-    <script src="js/chat.js?v=50"></script>
-    <script src="js/overlay.js?v=50"></script>
-    <script src="js/platforms.js?v=50"></script>
-    <script src="js/moderation.js?v=50"></script>
-    <script src="js/polls.js?v=50"></script>
-    <script src="js/tabs.js?v=50"></script>
-    <script src="app.js?v=50"></script>
+    <script src="connection.js?v=51"></script>
+    <script src="js/utils.js?v=51"></script>
+    <script src="js/emotes.js?v=51"></script>
+    <script src="js/chat.js?v=51"></script>
+    <script src="js/overlay.js?v=51"></script>
+    <script src="js/platforms.js?v=51"></script>
+    <script src="js/moderation.js?v=51"></script>
+    <script src="js/polls.js?v=51"></script>
+    <script src="js/tabs.js?v=51"></script>
+    <script src="app.js?v=51"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -126,13 +126,22 @@
                                 </div>
                             </div>
 
-                            <div>
+                            <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Text Outline / Shadow</label>
                                 <select id="overlayTextShadow" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
                                     <option value="crisp" selected>Crisp Outline (Recommended)</option>
                                     <option value="heavy">Heavy Outline (Bright IRL)</option>
                                     <option value="soft">Soft Drop Shadow</option>
                                     <option value="none">None</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Message Spacing</label>
+                                <select id="overlayMessageSpacing" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                    <option value="compact">Compact (Fast Chat)</option>
+                                    <option value="normal" selected>Balanced (Default)</option>
+                                    <option value="spacious">Spacious</option>
                                 </select>
                             </div>
                         </div>
@@ -154,22 +163,34 @@
                                 </select>
                             </div>
 
-                            <div style="margin-bottom: 12px;">
-                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font Size</label>
-                                <select id="overlayFontSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                                    <option value="0.9em">Small</option>
-                                    <option value="1.1em">Medium</option>
-                                    <option value="1.3em" selected>Default</option>
-                                    <option value="1.6em">Large</option>
-                                    <option value="2em">X-Large</option>
-                                    <option value="2.5em">XX-Large</option>
-                                </select>
+                            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                                <div style="flex: 1;">
+                                    <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Font Size</label>
+                                    <select id="overlayFontSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                        <option value="0.9em">Small</option>
+                                        <option value="1.1em">Medium</option>
+                                        <option value="1.3em" selected>Default</option>
+                                        <option value="1.6em">Large</option>
+                                        <option value="2em">X-Large</option>
+                                        <option value="2.5em">XX-Large</option>
+                                    </select>
+                                </div>
+                                <div style="flex: 1;">
+                                    <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Emote Size</label>
+                                    <select id="overlayEmoteSize" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                        <option value="1.25em">Compact</option>
+                                        <option value="1.55em" selected>Standard</option>
+                                        <option value="1.95em">Large</option>
+                                        <option value="2.35em">Jumbo</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div style="margin-bottom: 12px;">
                                 <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
                                 <select id="overlayAnimation" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
                                     <option value="">No animation</option>
+                                    <option value="anim-smoothUp">Smooth Glide (Recommended)</option>
                                     <option value="anim-popIn">Pop In</option>
                                     <option value="anim-slideIn">Slide In</option>
                                     <option value="anim-fadeIn">Fade In</option>

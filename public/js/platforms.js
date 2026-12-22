@@ -1302,8 +1302,31 @@ function initPlatformListeners() {
         const safeRawLogin = escapeHtml(rawUsername);
         const subMonths = escapeHtml(tags['badge-info']?.subscriber || '');
 
+        const isFirstMsg = tags['first-msg'] === true || tags['first-msg'] === '1';
+        const isHighlighted = tags['msg-id'] === 'highlighted-message';
+        const isActionMsg = tags['message-type'] === 'action';
+        const bitsAmount = parseInt(tags.bits, 10) || 0;
+
+        const specialTags = [];
+        if (isFirstMsg) specialTags.push('<span class="chat-event-tag chat-tag-first">✨ First-Time Chatter</span>');
+        if (isHighlighted) specialTags.push('<span class="chat-event-tag chat-tag-highlight">⚡ Highlighted</span>');
+        if (bitsAmount > 0) specialTags.push(`<span class="chat-event-tag chat-tag-cheer">💎 ${bitsAmount.toLocaleString()} Bits</span>`);
+        const specialTagsHtml = specialTags.length ? `<div class="chat-event-tags-row">${specialTags.join('')}</div>` : '';
+
+        const extraClasses = [
+            replyHtml ? 'is-reply-msg' : '',
+            isFirstMsg ? 'is-first-msg' : '',
+            isHighlighted ? 'is-highlighted-msg' : '',
+            bitsAmount > 0 ? 'is-cheer-msg' : '',
+            isActionMsg ? 'is-action-msg' : ''
+        ].filter(Boolean).join(' ');
+
+        const actionTextStyle = isActionMsg ? ` style="color: ${color} !important; font-style: italic;"` : '';
+        const nameSuffix = isActionMsg ? '' : ':';
+
         appendChatMessage(
-            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="twitch-msg-${safeMsgId}">
+            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}${extraClasses ? ' ' + extraClasses : ''}" id="twitch-msg-${safeMsgId}">
+                ${specialTagsHtml}
                 ${replyHtml}
                 ${PLATFORM_SVG.twitch}
                 ${profilePicHtml}
@@ -1316,8 +1339,8 @@ function initPlatformListeners() {
                    data-user-color="${escapeHtml(color)}"
                    data-is-vip="${tags.badges?.vip ? '1' : '0'}"
                    data-sub-months="${subMonths}"
-                   data-profile-pic="${safePic}">${safeDisplayName}:</b>
-                <span class="chat-message-text">${parsedMessage}</span>
+                   data-profile-pic="${safePic}">${safeDisplayName}${nameSuffix}</b>
+                <span class="chat-message-text"${actionTextStyle}>${parsedMessage}</span>
             </div>`
         );
     });

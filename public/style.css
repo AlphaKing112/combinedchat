@@ -209,6 +209,57 @@ a:hover {
     min-width: 0;
 }
 
+/* Special Twitch Message Tags & Highlights (First-Time Chatter, Highlighted, Cheers, /me) */
+.chat-event-tags-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 4px;
+}
+.chat-event-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72em;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    line-height: 1.35;
+}
+.chat-tag-first {
+    background: rgba(34, 211, 238, 0.18);
+    border: 1px solid rgba(34, 211, 238, 0.5);
+    color: #7eeeff;
+}
+.chat-tag-highlight {
+    background: rgba(145, 70, 255, 0.28);
+    border: 1px solid rgba(185, 130, 255, 0.65);
+    color: #e4d4ff;
+}
+.chat-tag-cheer {
+    background: rgba(251, 191, 36, 0.2);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+}
+.twitch-message.is-first-msg {
+    border-left: 3px solid #22d3ee;
+    background: linear-gradient(135deg, rgba(22, 78, 99, 0.52), rgba(40, 44, 60, 0.88)) !important;
+}
+.twitch-message.is-highlighted-msg {
+    border-left: 3px solid #a855f7;
+    background: linear-gradient(135deg, rgba(126, 34, 206, 0.52), rgba(45, 32, 76, 0.9)) !important;
+    box-shadow: 0 2px 12px rgba(145, 70, 255, 0.35);
+}
+.twitch-message.is-cheer-msg {
+    border-left: 3px solid #fbbf24;
+    background: linear-gradient(135deg, rgba(161, 98, 7, 0.45), rgba(45, 38, 62, 0.9)) !important;
+}
+.twitch-message.is-action-msg .chat-message-text {
+    font-style: italic;
+}
+
 .chatcontainer b {
     color: #ffb300;
     margin-right: 6px;
@@ -1606,29 +1657,33 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     color: #fff !important;
 }
 
-/* Chat Entry Animations */
+/* Chat Entry Animations (GPU-accelerated translate3d for 60fps OBS rendering) */
 @keyframes anim-none {
     from { opacity: 1; }
     to { opacity: 1; }
 }
+@keyframes anim-smoothUp {
+    0% { transform: translate3d(0, 14px, 0); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
 @keyframes anim-popIn {
-    0% { transform: scale(0.5); opacity: 0; }
-    80% { transform: scale(1.05); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
+    0% { transform: translate3d(0, 6px, 0) scale(0.84); opacity: 0; }
+    75% { transform: translate3d(0, 0, 0) scale(1.03); opacity: 1; }
+    100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
 }
 @keyframes anim-slideIn {
-    0% { transform: translateX(-100%); opacity: 0; }
-    100% { transform: translateX(0); opacity: 1; }
+    0% { transform: translate3d(-48px, 0, 0); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 @keyframes anim-fadeIn {
     0% { opacity: 0; }
     100% { opacity: 1; }
 }
 @keyframes anim-bounceIn {
-    0% { transform: translateY(20px); opacity: 0; }
-    40% { transform: translateY(-10px); opacity: 1; }
-    70% { transform: translateY(5px); }
-    100% { transform: translateY(0); }
+    0% { transform: translate3d(0, 20px, 0); opacity: 0; }
+    45% { transform: translate3d(0, -6px, 0); opacity: 1; }
+    75% { transform: translate3d(0, 2px, 0); }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 @keyframes anim-zoomIn {
     0% { transform: scale(0.1); opacity: 0; }
