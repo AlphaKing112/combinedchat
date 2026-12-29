@@ -170,6 +170,224 @@ function isBotMessage(username) {
 }
 window.isBotMessage = isBotMessage;
 
+// ==========================================================================
+// OBS Overlay Anti-Spam & Bot-Flood Shield (obs.html only; dashboard stays full)
+// ==========================================================================
+const SPAM_PHRASE_HISTORY = new Map(); // fingerprint -> { times: number[], users: Set<string> }
+const SPAM_USER_HISTORY = new Map();   // platform:user -> { times: number[], lastFp: string, lastFpAt: number }
+const MUTED_SPAM_PHRASES = new Map();  // fingerprint -> expiresAt (ms)
+const MAX_SPAM_MAP_ENTRIES = 300;
+
+// Common Twitch/Kick viewer-bot & follow-bot scam ad patterns
+const BOT_PROMO_PATTERNS = [
+    /\b(?:best|cheap|free|buy|get)\s+(?:viewers|followers|prime\s+subs|live\s+views|chatbots?)\b/i,
+    /\b(?:streamboo|streamrise|viewbot|nezhna|followz|promosmm|twitchbooster|kickbooster|buyviewers)\b/i,
+    /\b(?:want\s+to\s+become\s+famous|boost\s+your\s+(?:channel|stream|viewers))\b/i,
+    /(?:best\s+viewers|cheap\s+viewers|followers)\s+(?:on|at)\s+\S+\s*(?:\.|dot)\s*(?:com|net|org|io|gg|xyz|shop|store|top)/i
+];
+
+function getAntiSpamMode() {
+    const raw = window.settings && (window.settings.antiSpam ?? window.settings.spam);
+    if (raw === 'off' || raw === '0' || raw === false || raw === 'false') return 'off';
+    if (raw === 'strict' || raw === '2') return 'strict';
+    return 'normal';
+}
+window.getAntiSpamMode = getAntiSpamMode;
+
+function normalizeSpamText(rawText) {
+    if (!rawText) return '';
+    let s = String(rawText)
+        // Normalize Kick [emote:id:name] to emote name
+        .replace(/\[emote:\d+:([^\]]+)\]/gi, '$1')
+        // Strip invisible Unicode / Chatterino / Twitch duplicate-bypass characters
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\u034F\uFEFF]/g, '')
+        .replace(/[\u{E0000}-\u{E007F}]/gu, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    // Collapse long repeated character stretches (e.g. "heyyyyyyy" -> "heyyy")
+    s = s.replace(/(.)\1{3,}/g, '$1$1$1');
+
+    // Trim surrounding punctuation first so trailing bot salt like "9932!!!" is exposed
+    s = s.replace(/^[\s.,!?;:'"`~*|\-_]+|[\s.,!?;:'"`~*|\-_]+$/g, '');
+
+    // On multi-word messages, strip random trailing bot salt (2+ random digits or alphanumeric salt tag)
+    if (s.includes(' ')) {
+        s = s.replace(/[\s.,!?;:\-_*~|]+(?:\d{2,8}|[a-z]{1,3}\d{2,}|\d{2,}[a-z]{1,3})$/i, '').trim();
+        s = s.replace(/[\s.,!?;:'"`~*|\-_]+$/, '');
+    }
+
+    return s;
+}
+window.normalizeSpamText = normalizeSpamText;
+
+function computeSpamFingerprint(normText) {
+    if (!normText) return '';
+    // Fast FNV-1a 32-bit hash for compact DOM tagging (data-spam-fp)
+    let h = 0x811c9dc5;
+    for (let i = 0; i < normText.length; i++) {
+        h ^= normText.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+}
+window.computeSpamFingerprint = computeSpamFingerprint;
+
+function pruneBoundedMap(map, maxEntries) {
+    while (map.size > maxEntries) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+    }
+}
+
+function pruneOverlaySpamDuplicates(fp, keepCount = 1) {
+    if (!fp || typeof document === 'undefined' || !isObsOverlayPage()) return;
+    try {
+        const nodes = document.querySelectorAll(`.eventcontainer > div[data-spam-fp="${CSS.escape(fp)}"]`);
+        if (!nodes || nodes.length <= keepCount) return;
+        // Keep the earliest `keepCount` copy (or 0 for severe bot raids), remove duplicate copies
+        for (let i = keepCount; i < nodes.length; i++) {
+            nodes[i].remove();
+        }
+    } catch (e) {}
+}
+
+/**
+ * Returns { blocked: boolean, fingerprint: string, reason?: string }.
+ * Only filters on obs.html; dashboard chat always receives all messages so mods can act.
+ */
+function checkOverlaySpam(platform, username, rawText, options = {}) {
+    if (!isObsOverlayPage()) return { blocked: false, fingerprint: '' };
+    const mode = getAntiSpamMode();
+    if (mode === 'off') return { blocked: false, fingerprint: '' };
+
+    // Never block broadcaster, moderators, or cheered/paid messages
+    if (options.isPrivileged || options.isPaid) {
+        return { blocked: false, fingerprint: '' };
+    }
+
+    const text = String(rawText || '').trim();
+    if (!text) return { blocked: false, fingerprint: '' };
+
+    const norm = normalizeSpamText(text);
+    const fp = computeSpamFingerprint(norm);
+    const now = Date.now();
+    const isStrict = mode === 'strict';
+
+    // 1. Instant block for obvious viewer-bot / follow-bot promo spam
+    for (const rx of BOT_PROMO_PATTERNS) {
+        if (rx.test(text) || (norm && rx.test(norm))) {
+            if (fp) {
+                MUTED_SPAM_PHRASES.set(fp, now + 60000);
+                pruneBoundedMap(MUTED_SPAM_PHRASES, MAX_SPAM_MAP_ENTRIES);
+                pruneOverlaySpamDuplicates(fp, 0);
+            }
+            return { blocked: true, fingerprint: fp, reason: 'bot-promo' };
+        }
+    }
+
+    // 2. Strict-mode wall-of-text / excessive repeated char flood filter
+    if (isStrict) {
+        if (/(.)\1{14,}/.test(text)) {
+            return { blocked: true, fingerprint: fp, reason: 'char-flood' };
+        }
+        if (text.length > 240) {
+            const words = norm.split(/\s+/).filter(Boolean);
+            const uniqueRatio = words.length > 0 ? (new Set(words).size / words.length) : 1;
+            if (words.length >= 12 && uniqueRatio < 0.35) {
+                return { blocked: true, fingerprint: fp, reason: 'copypasta-wall' };
+            }
+        }
+    }
+
+    // 3. Per-user spam & repeat throttle
+    const userKey = `${String(platform || '').toLowerCase()}:${String(username || '').toLowerCase()}`;
+    let userRec = SPAM_USER_HISTORY.get(userKey);
+    if (!userRec) {
+        userRec = { times: [], lastFp: '', lastFpAt: 0 };
+        SPAM_USER_HISTORY.set(userKey, userRec);
+        pruneBoundedMap(SPAM_USER_HISTORY, MAX_SPAM_MAP_ENTRIES);
+    } else {
+        // Refresh recency
+        SPAM_USER_HISTORY.delete(userKey);
+        SPAM_USER_HISTORY.set(userKey, userRec);
+    }
+
+    const userBurstWindowMs = isStrict ? 6000 : 4000;
+    const userBurstLimit = isStrict ? 3 : 4;
+    const userRepeatWindowMs = isStrict ? 15000 : 10000;
+
+    userRec.times = userRec.times.filter(t => (now - t) <= userBurstWindowMs);
+    const isSameUserRepeat = Boolean(fp && userRec.lastFp === fp && (now - userRec.lastFpAt) <= userRepeatWindowMs);
+    userRec.times.push(now);
+    userRec.lastFp = fp;
+    userRec.lastFpAt = now;
+
+    if (isSameUserRepeat) {
+        return { blocked: true, fingerprint: fp, reason: 'user-repeat' };
+    }
+    if (userRec.times.length > userBurstLimit) {
+        return { blocked: true, fingerprint: fp, reason: 'user-burst' };
+    }
+
+    if (!fp) return { blocked: false, fingerprint: '' };
+
+    // 4. Active muted spam phrase (sliding cooldown while bots keep hitting it)
+    const mutedUntil = MUTED_SPAM_PHRASES.get(fp);
+    if (mutedUntil) {
+        if (now < mutedUntil) {
+            MUTED_SPAM_PHRASES.set(fp, now + (isStrict ? 25000 : 15000));
+            return { blocked: true, fingerprint: fp, reason: 'muted-flood' };
+        }
+        MUTED_SPAM_PHRASES.delete(fp);
+    }
+
+    // 5. Cross-user duplicate / bot-raid flood detection
+    const isShortHype = norm.length <= 6 && !norm.includes(' ');
+    const windowMs = isStrict
+        ? (isShortHype ? 8000 : 14000)
+        : (isShortHype ? 4500 : 10000);
+    const maxAllowed = isStrict
+        ? (isShortHype ? 2 : 1)
+        : (isShortHype ? 5 : 2);
+
+    let phraseRec = SPAM_PHRASE_HISTORY.get(fp);
+    if (!phraseRec) {
+        phraseRec = { entries: [] };
+        SPAM_PHRASE_HISTORY.set(fp, phraseRec);
+        pruneBoundedMap(SPAM_PHRASE_HISTORY, MAX_SPAM_MAP_ENTRIES);
+    } else {
+        SPAM_PHRASE_HISTORY.delete(fp);
+        SPAM_PHRASE_HISTORY.set(fp, phraseRec);
+    }
+
+    phraseRec.entries = phraseRec.entries.filter(e => (now - e.t) <= windowMs);
+    phraseRec.entries.push({ t: now, u: userKey });
+
+    if (phraseRec.entries.length > maxAllowed) {
+        const distinctUsers = new Set(phraseRec.entries.map(e => e.u)).size;
+        // Engage sliding mute once flood is clearly happening
+        if (phraseRec.entries.length >= maxAllowed + 2 || (distinctUsers >= 3 && !isShortHype)) {
+            MUTED_SPAM_PHRASES.set(fp, now + (isStrict ? 25000 : 15000));
+            pruneBoundedMap(MUTED_SPAM_PHRASES, MAX_SPAM_MAP_ENTRIES);
+            // Collapse redundant duplicate copies already rendered on the OBS overlay
+            pruneOverlaySpamDuplicates(fp, isShortHype ? 2 : (distinctUsers >= 4 ? 0 : 1));
+        }
+        return { blocked: true, fingerprint: fp, reason: 'duplicate-flood' };
+    }
+
+    return { blocked: false, fingerprint: fp };
+}
+window.checkOverlaySpam = checkOverlaySpam;
+
+function resetOverlaySpamState() {
+    SPAM_PHRASE_HISTORY.clear();
+    SPAM_USER_HISTORY.clear();
+    MUTED_SPAM_PHRASES.clear();
+}
+window.resetOverlaySpamState = resetOverlaySpamState;
+
 // Bounded TTL cache for client-side userinfo lookups
 class ClientTtlCache {
     constructor(maxSize = 300, ttlMs = 5 * 60 * 1000) {

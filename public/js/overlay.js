@@ -163,6 +163,7 @@ function normalizeOverlaySettings(raw) {
     if (out.showLikes === undefined && out.likes !== undefined) out.showLikes = out.likes;
     if (out.showFollows === undefined && out.follows !== undefined) out.showFollows = out.follows;
     if (out.showJoins === undefined && out.joins !== undefined) out.showJoins = out.joins;
+    if (out.antiSpam === undefined && out.spam !== undefined) out.antiSpam = out.spam;
 
     return out;
 }
@@ -634,6 +635,7 @@ function collectOverlaySettingsFromForm() {
         animation: document.getElementById('overlayAnimation')?.value ?? 'anim-smoothUp',
         animSpeed: document.getElementById('overlayAnimSpeed')?.value || 'normal',
         disappear: document.getElementById('overlayDisappear')?.value || '0',
+        antiSpam: document.getElementById('overlayAntiSpam')?.value || 'normal',
         showPlatformIcons: document.getElementById('overlayShowPlatformIcons')?.checked ? '1' : '0',
         showBadges: document.getElementById('overlayShowBadges')?.checked ? '1' : '0',
         showAvatars: document.getElementById('overlayShowAvatars')?.checked ? '1' : '0',
@@ -801,6 +803,9 @@ function loadOverlaySettings() {
                 document.getElementById('overlayAnimSpeed').value = settings.animSpeed;
             }
             if (settings.disappear !== undefined) document.getElementById('overlayDisappear').value = settings.disappear;
+            if (settings.antiSpam && document.getElementById('overlayAntiSpam')) {
+                document.getElementById('overlayAntiSpam').value = settings.antiSpam;
+            }
 
             const setCheck = (id, val, defVal) => {
                 const el = document.getElementById(id);
@@ -889,6 +894,7 @@ function buildOverlayUrl() {
     }
 
     if (s.disappear && String(s.disappear) !== '0') add('disappear', s.disappear);
+    if (s.antiSpam && s.antiSpam !== 'normal') add('spam', s.antiSpam);
 
     // Only include toggles when changed from default
     if (s.showPlatformIcons === '0') add('icons', '0');

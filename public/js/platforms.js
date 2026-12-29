@@ -901,6 +901,13 @@ function initPlatformListeners() {
 
     socket.on('chat', (msg) => {
         if (!msg || isBotMessage(msg.uniqueId)) return;
+        const spamCheck = typeof window.checkOverlaySpam === 'function'
+            ? window.checkOverlaySpam('tiktok', msg.uniqueId || msg.nickname || '', msg.comment || '', {
+                isPrivileged: Boolean(msg.isModerator || msg.userDetails?.isModerator)
+            })
+            : { blocked: false, fingerprint: '' };
+        if (spamCheck.blocked) return;
+        const spamAttr = spamCheck.fingerprint ? ` data-spam-fp="${escapeHtml(spamCheck.fingerprint)}"` : '';
         const pic = sanitizeUrl(msg.profilePictureUrl);
         const avatarHtml = shouldRenderChatAvatars() && pic ? `<img class="miniprofilepicture" src="${pic}">` : '';
         const displayUser = escapeHtml(msg.nickname || msg.uniqueId || 'Viewer');
@@ -909,7 +916,7 @@ function initPlatformListeners() {
             ? window.renderTikTokMessageWithEmotes(msg.comment || '')
             : linkify(escapeHtml(msg.comment || ''));
         appendChatMessage(
-            `<div class="tiktok-message chat-msg">
+            `<div class="tiktok-message chat-msg"${spamAttr}>
                 ${PLATFORM_SVG.tiktok}
                 ${avatarHtml}
                 <b class="chat-username" style="color: ${userColor}">${displayUser}:</b><span class="message-text chat-message-text">${renderedComment}</span>
@@ -997,6 +1004,19 @@ function initPlatformListeners() {
         if (!msg.channelSlug || msg.channelSlug.toLowerCase() !== (window.currentKickChannel || '').toLowerCase()) return;
         if (isBotMessage(msg.sender?.username) || isBotMessage(msg.sender?.slug)) return;
 
+        const kickBadgesList = Array.isArray(msg.sender?.badges || msg.badges) ? (msg.sender?.badges || msg.badges) : [];
+        const isKickPrivileged = kickBadgesList.some((b) => {
+            const t = String(b?.type || b?.text || '').toLowerCase();
+            return t === 'broadcaster' || t === 'moderator' || t === 'staff' || t === 'owner';
+        });
+        const spamCheck = typeof window.checkOverlaySpam === 'function'
+            ? window.checkOverlaySpam('kick', msg.sender?.username || msg.sender?.slug || '', msg.content || '', {
+                isPrivileged: isKickPrivileged
+            })
+            : { blocked: false, fingerprint: '' };
+        if (spamCheck.blocked) return;
+        const spamAttr = spamCheck.fingerprint ? ` data-spam-fp="${escapeHtml(spamCheck.fingerprint)}"` : '';
+
         const rawUsername = msg.sender?.username || 'Unknown';
         const safeUsername = escapeHtml(rawUsername);
         const safeLowerUser = rawUsername.toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -1016,7 +1036,7 @@ function initPlatformListeners() {
         }
 
         appendChatMessage(
-            `<div class="kick-message kick-user-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="kick-msg-${safeMsgId}">
+            `<div class="kick-message kick-user-${safeLowerUser}${replyHtml ? ' is-reply-msg' : ''}" id="kick-msg-${safeMsgId}"${spamAttr}>
                 ${replyHtml}
                 ${PLATFORM_SVG.kick}
                 ${avatarHtml}
@@ -1306,6 +1326,16 @@ function initPlatformListeners() {
         const isHighlighted = tags['msg-id'] === 'highlighted-message';
         const isActionMsg = tags['message-type'] === 'action';
         const bitsAmount = parseInt(tags.bits, 10) || 0;
+        const isTwitchPrivileged = Boolean(tags.mod || tags.badges?.broadcaster || tags.badges?.moderator || tags.badges?.staff);
+
+        const spamCheck = typeof window.checkOverlaySpam === 'function'
+            ? window.checkOverlaySpam('twitch', rawUsername, displayMessage, {
+                isPrivileged: isTwitchPrivileged,
+                isPaid: bitsAmount > 0
+            })
+            : { blocked: false, fingerprint: '' };
+        if (spamCheck.blocked) return;
+        const spamAttr = spamCheck.fingerprint ? ` data-spam-fp="${escapeHtml(spamCheck.fingerprint)}"` : '';
 
         const specialTags = [];
         if (isFirstMsg) specialTags.push('<span class="chat-event-tag chat-tag-first">✨ First-Time Chatter</span>');
@@ -1325,7 +1355,7 @@ function initPlatformListeners() {
         const nameSuffix = isActionMsg ? '' : ':';
 
         appendChatMessage(
-            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}${extraClasses ? ' ' + extraClasses : ''}" id="twitch-msg-${safeMsgId}">
+            `<div class="twitch-message twitch-user-${safeUserId} twitch-username-${safeLowerUser}${extraClasses ? ' ' + extraClasses : ''}" id="twitch-msg-${safeMsgId}"${spamAttr}>
                 ${specialTagsHtml}
                 ${replyHtml}
                 ${PLATFORM_SVG.twitch}
