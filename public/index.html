@@ -12,21 +12,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=51">
+    <link rel="stylesheet" href="style.css?v=52">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-    <script src="connection.js?v=51"></script>
-    <script src="js/utils.js?v=51"></script>
-    <script src="js/emotes.js?v=51"></script>
-    <script src="js/chat.js?v=51"></script>
-    <script src="js/overlay.js?v=51"></script>
-    <script src="js/platforms.js?v=51"></script>
-    <script src="js/moderation.js?v=51"></script>
-    <script src="js/polls.js?v=51"></script>
-    <script src="js/tabs.js?v=51"></script>
-    <script src="app.js?v=51"></script>
+    <script src="connection.js?v=52"></script>
+    <script src="js/utils.js?v=52"></script>
+    <script src="js/emotes.js?v=52"></script>
+    <script src="js/chat.js?v=52"></script>
+    <script src="js/overlay.js?v=52"></script>
+    <script src="js/platforms.js?v=52"></script>
+    <script src="js/moderation.js?v=52"></script>
+    <script src="js/polls.js?v=52"></script>
+    <script src="js/tabs.js?v=52"></script>
+    <script src="app.js?v=52"></script>
 </head>
 <body>
     <!-- Top Browser Tab Bar Header -->
@@ -89,7 +89,10 @@
 
                     <!-- Live Overlay Preview -->
                     <div class="overlay-preview-shell">
-                        <div class="overlay-preview-label">Live Preview (updates OBS in real time)</div>
+                        <div class="overlay-preview-label">
+                            <span>Live Preview (updates OBS in real time)</span>
+                            <button type="button" class="overlay-replay-btn" onclick="replayOverlayPreviewAnimation()" title="Preview chat entrance animation">▶ Test Animation</button>
+                        </div>
                         <div id="overlayLivePreview"></div>
                     </div>
 
@@ -186,21 +189,31 @@
                                 </div>
                             </div>
 
-                            <div style="margin-bottom: 12px;">
-                                <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
-                                <select id="overlayAnimation" onchange="saveOverlaySettings()" style="width: 100%; padding: 7px 10px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
-                                    <option value="">No animation</option>
-                                    <option value="anim-smoothUp">Smooth Glide (Recommended)</option>
-                                    <option value="anim-popIn">Pop In</option>
-                                    <option value="anim-slideIn">Slide In</option>
-                                    <option value="anim-fadeIn">Fade In</option>
-                                    <option value="anim-bounceIn">Bounce In</option>
-                                    <option value="anim-zoomIn">Zoom In</option>
-                                    <option value="anim-flipIn">Flip In</option>
-                                    <option value="anim-rotateIn">Rotate In</option>
-                                    <option value="anim-swingIn">Swing In</option>
-                                    <option value="anim-rollIn">Roll In</option>
-                                </select>
+                            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                                <div style="flex: 1.45;">
+                                    <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Animation</label>
+                                    <select id="overlayAnimation" onchange="saveOverlaySettings(true)" style="width: 100%; padding: 7px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                        <option value="anim-smoothUp" selected>Smooth Glide (Recommended)</option>
+                                        <option value="anim-springPop">Spring Pop</option>
+                                        <option value="anim-slideIn">Slide from Left</option>
+                                        <option value="anim-slideRight">Slide from Right</option>
+                                        <option value="anim-blurFade">Soft Blur In</option>
+                                        <option value="anim-popIn">Pop In</option>
+                                        <option value="anim-fadeIn">Clean Fade</option>
+                                        <option value="anim-bounceIn">Soft Bounce</option>
+                                        <option value="anim-zoomIn">Zoom In</option>
+                                        <option value="anim-flipIn">3D Flip In</option>
+                                        <option value="">No animation</option>
+                                    </select>
+                                </div>
+                                <div style="flex: 0.95;">
+                                    <label style="color: #aaa; font-size: 0.85em; display: block; margin-bottom: 4px;">Speed</label>
+                                    <select id="overlayAnimSpeed" onchange="saveOverlaySettings(true)" style="width: 100%; padding: 7px 8px; border-radius: 4px; border: 1px solid #444; background: #1c1e29; color: #e3e5eb; font-size: 0.9em; cursor: pointer;">
+                                        <option value="fast">Fast</option>
+                                        <option value="normal" selected>Normal</option>
+                                        <option value="slow">Smooth</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div>

@@ -513,9 +513,21 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 
 .chat-msg-exiting {
     opacity: 0 !important;
-    transform: translateY(-6px) !important;
-    transition: opacity 0.45s ease, transform 0.45s ease !important;
+    transform: translate3d(0, -10px, 0) scale3d(0.97, 0.97, 1) !important;
+    max-height: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-width: 0 !important;
+    transition:
+        opacity 0.32s cubic-bezier(0.4, 0, 1, 1),
+        transform 0.36s cubic-bezier(0.4, 0, 1, 1),
+        max-height 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.04s,
+        margin 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.04s,
+        padding 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.04s !important;
     pointer-events: none;
+    will-change: transform, opacity, max-height;
 }
 
 .twitch-badge-icon {
@@ -547,13 +559,41 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
 }
 
 .overlay-preview-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     font-size: 0.74em;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: #9ba3bd;
-    padding: 6px 12px;
+    padding: 6px 10px 6px 12px;
     background: rgba(12, 14, 22, 0.78);
     border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.overlay-replay-btn {
+    background: rgba(145, 70, 255, 0.22);
+    border: 1px solid rgba(145, 70, 255, 0.5);
+    color: #dec9ff;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.95em;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.overlay-replay-btn:hover {
+    background: rgba(145, 70, 255, 0.42);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.overlay-replay-btn:active {
+    transform: translateY(0);
 }
 
 #overlayLivePreview {
@@ -1657,56 +1697,67 @@ body.hide-tiktok-joins .tiktok-message.join-msg {
     color: #fff !important;
 }
 
-/* Chat Entry Animations (GPU-accelerated translate3d for 60fps OBS rendering) */
+/* Chat Entry Animations (GPU-accelerated translate3d / scale3d for 60fps OBS rendering) */
 @keyframes anim-none {
     from { opacity: 1; }
     to { opacity: 1; }
 }
 @keyframes anim-smoothUp {
-    0% { transform: translate3d(0, 14px, 0); opacity: 0; }
-    100% { transform: translate3d(0, 0, 0); opacity: 1; }
+    0% { transform: translate3d(0, 18px, 0) scale3d(0.985, 0.985, 1); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
+}
+@keyframes anim-springPop {
+    0% { transform: translate3d(0, 12px, 0) scale3d(0.82, 0.82, 1); opacity: 0; }
+    62% { transform: translate3d(0, -1px, 0) scale3d(1.035, 1.035, 1); opacity: 1; }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
 }
 @keyframes anim-popIn {
-    0% { transform: translate3d(0, 6px, 0) scale(0.84); opacity: 0; }
-    75% { transform: translate3d(0, 0, 0) scale(1.03); opacity: 1; }
-    100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+    0% { transform: translate3d(0, 8px, 0) scale3d(0.88, 0.88, 1); opacity: 0; }
+    72% { transform: translate3d(0, 0, 0) scale3d(1.025, 1.025, 1); opacity: 1; }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
 }
 @keyframes anim-slideIn {
-    0% { transform: translate3d(-48px, 0, 0); opacity: 0; }
+    0% { transform: translate3d(-44px, 0, 0); opacity: 0; }
     100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes anim-slideRight {
+    0% { transform: translate3d(44px, 0, 0); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes anim-blurFade {
+    0% { transform: translate3d(0, 10px, 0) scale3d(0.98, 0.98, 1); opacity: 0; filter: blur(6px); }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; filter: blur(0); }
 }
 @keyframes anim-fadeIn {
     0% { opacity: 0; }
     100% { opacity: 1; }
 }
 @keyframes anim-bounceIn {
-    0% { transform: translate3d(0, 20px, 0); opacity: 0; }
-    45% { transform: translate3d(0, -6px, 0); opacity: 1; }
-    75% { transform: translate3d(0, 2px, 0); }
-    100% { transform: translate3d(0, 0, 0); opacity: 1; }
+    0% { transform: translate3d(0, 22px, 0) scale3d(0.95, 0.95, 1); opacity: 0; }
+    50% { transform: translate3d(0, -5px, 0) scale3d(1.01, 1.01, 1); opacity: 1; }
+    78% { transform: translate3d(0, 2px, 0) scale3d(0.995, 0.995, 1); }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
 }
 @keyframes anim-zoomIn {
-    0% { transform: scale(0.1); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
+    0% { transform: translate3d(0, 6px, 0) scale3d(0.76, 0.76, 1); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
 }
 @keyframes anim-flipIn {
-    0% { transform: perspective(400px) rotateX(90deg); opacity: 0; }
-    40% { transform: perspective(400px) rotateX(-20deg); }
-    60% { transform: perspective(400px) rotateX(10deg); opacity: 1; }
-    80% { transform: perspective(400px) rotateX(-5deg); }
-    100% { transform: perspective(400px) rotateX(0deg); opacity: 1; }
+    0% { transform: perspective(600px) rotateX(55deg) translate3d(0, 10px, 0); opacity: 0; transform-origin: bottom center; }
+    65% { transform: perspective(600px) rotateX(-6deg) translate3d(0, 0, 0); opacity: 1; transform-origin: bottom center; }
+    100% { transform: perspective(600px) rotateX(0deg) translate3d(0, 0, 0); opacity: 1; transform-origin: bottom center; }
 }
 @keyframes anim-rotateIn {
-    0% { transform: rotate(-90deg); opacity: 0; }
-    100% { transform: rotate(0); opacity: 1; }
+    0% { transform: translate3d(-12px, 8px, 0) rotate(-14deg); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
 }
 @keyframes anim-swingIn {
-    0% { transform: rotateX(-100deg); transform-origin: top; opacity: 0; }
-    100% { transform: rotateX(0); transform-origin: top; opacity: 1; }
+    0% { transform: perspective(500px) rotateX(-55deg); transform-origin: top center; opacity: 0; }
+    100% { transform: perspective(500px) rotateX(0deg); transform-origin: top center; opacity: 1; }
 }
 @keyframes anim-rollIn {
-    0% { transform: translateX(-100%) rotate(-120deg); opacity: 0; }
-    100% { transform: translateX(0px) rotate(0deg); opacity: 1; }
+    0% { transform: translate3d(-48px, 0, 0) rotate(-16deg); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
 }
 /* Chat Filters */
 .hide-chats .tiktok-message.chat-msg { display: none !important; }

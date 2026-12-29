@@ -31,17 +31,57 @@ function isChatScrolledToBottom() {
     return el.scrollHeight - el.scrollTop - el.clientHeight < margin;
 }
 
+function getOverlaySpeedMultiplier() {
+    const sp = window.settings && window.settings.animSpeed;
+    if (sp === 'fast') return 0.72;
+    if (sp === 'slow') return 1.38;
+    return 1.0;
+}
+
 function scheduleDisappearIfConfigured(domNode) {
     const secs = window.settings && window.settings.disappear ? parseInt(window.settings.disappear, 10) : 0;
     if (secs > 0 && domNode) {
         setTimeout(() => {
             if (!domNode.isConnected) return;
+            domNode.classList.remove('chat-msg-entering');
+            domNode.style.animationDelay = '';
+            if (domNode._flipAnim) {
+                try { domNode._flipAnim.cancel(); } catch (e) {}
+                domNode._flipAnim = null;
+            }
+            const rect = typeof domNode.getBoundingClientRect === 'function'
+                ? domNode.getBoundingClientRect()
+                : { height: 0 };
+            if (rect.height > 0) {
+                domNode.style.maxHeight = `${Math.ceil(rect.height + 8)}px`;
+                domNode.style.overflow = 'hidden';
+                void domNode.offsetHeight;
+            }
             domNode.classList.add('chat-msg-exiting');
             setTimeout(() => {
                 if (domNode.parentNode) domNode.remove();
-            }, 480);
+            }, 460);
         }, secs * 1000);
     }
+}
+
+function attachOverlayEnterLifecycle(node, delayMs) {
+    node.classList.add('chat-msg-entering');
+    if (delayMs > 0) {
+        node.style.animationDelay = `${delayMs}ms`;
+    }
+    let cleaned = false;
+    const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        node.classList.remove('chat-msg-entering');
+        node.style.animationDelay = '';
+    };
+    if (typeof node.addEventListener === 'function') {
+        node.addEventListener('animationend', cleanup, { once: true });
+        node.addEventListener('animationcancel', cleanup, { once: true });
+    }
+    setTimeout(cleanup, 1250);
 }
 
 function flushChatQueue() {
@@ -56,16 +96,44 @@ function flushChatQueue() {
     if (!chatEl) return;
 
     const doScroll = isMainChat ? shouldAutoScroll : isChatScrolledToBottom();
+    const rawOverlayAnim = (window.settings && window.settings.animation !== undefined)
+        ? window.settings.animation
+        : 'anim-smoothUp';
+    const overlayAnimActive = !isMainChat && !document.hidden && Boolean(rawOverlayAnim);
+    const canFlipPush = overlayAnimActive && doScroll && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+
+    // FLIP Step 1 (First): snapshot current visual top of visible existing messages before inserting new ones
+    const prevPositions = [];
+    if (canFlipPush && chatEl.children.length > 0) {
+        const children = chatEl.children;
+        const startIdx = Math.max(0, children.length - 28);
+        const vpH = window.innerHeight || 1080;
+        for (let i = startIdx; i < children.length; i++) {
+            const el = children[i];
+            if (el.tagName !== 'DIV' || el.classList.contains('containerheader') || el.classList.contains('chat-msg-exiting')) continue;
+            const top = el.getBoundingClientRect().top;
+            if (top > -260 && top < vpH + 120) {
+                prevPositions.push({ el, oldTop: top });
+            }
+        }
+    }
+
     const fragment = document.createDocumentFragment();
     const template = document.createElement('template');
     let latestStatusText = null;
+    let addedCount = 0;
 
     for (const item of batch) {
         template.innerHTML = item.html.trim();
         const node = template.content.firstElementChild;
         if (node) {
+            if (overlayAnimActive) {
+                const staggerMs = batch.length > 1 ? Math.min(addedCount * 38, 150) : 0;
+                attachOverlayEnterLifecycle(node, staggerMs);
+            }
             fragment.appendChild(node);
             scheduleDisappearIfConfigured(node);
+            addedCount++;
         }
         if (item.statusText) {
             latestStatusText = item.statusText;
@@ -100,6 +168,58 @@ function flushChatQueue() {
     // Single scrollHeight read + scrollTop write per frame
     if (doScroll) {
         chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    // FLIP Step 2 & 3 (Last -> Invert -> Play): smoothly glide existing messages upward instead of snapping
+    if (prevPositions.length > 0) {
+        // Cancel any in-flight push-up animation before measuring final resting tops (batched write, then batched read)
+        for (const item of prevPositions) {
+            if (item.el._flipAnim) {
+                try { item.el._flipAnim.cancel(); } catch (e) {}
+                item.el._flipAnim = null;
+            }
+        }
+
+        const deltas = [];
+        for (const item of prevPositions) {
+            if (!item.el.isConnected) continue;
+            const newTop = item.el.getBoundingClientRect().top;
+            const deltaY = item.oldTop - newTop;
+            if (deltaY > 1 && deltaY < 500) {
+                deltas.push({ el: item.el, deltaY });
+            }
+        }
+
+        if (deltas.length > 0) {
+            const pushDuration = Math.round(290 * getOverlaySpeedMultiplier());
+            for (const { el, deltaY } of deltas) {
+                const keyframes = [
+                    { transform: `translate3d(0, ${deltaY.toFixed(1)}px, 0)` },
+                    { transform: 'translate3d(0, 0, 0)' }
+                ];
+                let animObj = null;
+                try {
+                    animObj = el.animate(keyframes, {
+                        duration: pushDuration,
+                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        composite: 'add'
+                    });
+                } catch (e) {
+                    try {
+                        animObj = el.animate(keyframes, {
+                            duration: pushDuration,
+                            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+                        });
+                    } catch (_e2) {}
+                }
+                if (animObj) {
+                    el._flipAnim = animObj;
+                    const clearRef = () => { if (el._flipAnim === animObj) el._flipAnim = null; };
+                    animObj.onfinish = clearRef;
+                    animObj.oncancel = clearRef;
+                }
+            }
+        }
     }
 
     if (latestStatusText) {

@@ -16,9 +16,45 @@ const ALLOWED_OVERLAY_FONTS = new Set([
 ]);
 
 const ALLOWED_OVERLAY_ANIMATIONS = new Set([
-    '', 'anim-smoothUp', 'anim-popIn', 'anim-slideIn', 'anim-fadeIn', 'anim-bounceIn',
+    '', 'anim-smoothUp', 'anim-springPop', 'anim-slideIn', 'anim-slideRight',
+    'anim-blurFade', 'anim-popIn', 'anim-fadeIn', 'anim-bounceIn',
     'anim-zoomIn', 'anim-flipIn', 'anim-rotateIn', 'anim-swingIn', 'anim-rollIn'
 ]);
+
+const OVERLAY_ANIMATION_PRESETS = {
+    'anim-smoothUp': { durationMs: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-springPop': { durationMs: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+    'anim-slideIn': { durationMs: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    'anim-slideRight': { durationMs: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    'anim-blurFade': { durationMs: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-popIn': { durationMs: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-fadeIn': { durationMs: 280, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' },
+    'anim-bounceIn': { durationMs: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-zoomIn': { durationMs: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-flipIn': { durationMs: 440, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-rotateIn': { durationMs: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-swingIn': { durationMs: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    'anim-rollIn': { durationMs: 440, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+};
+
+const OVERLAY_ANIM_SPEEDS = {
+    fast: 0.72,
+    normal: 1.0,
+    slow: 1.38
+};
+
+function getOverlayAnimationSpec(animName, animSpeed) {
+    if (!animName || !ALLOWED_OVERLAY_ANIMATIONS.has(animName)) return null;
+    const preset = OVERLAY_ANIMATION_PRESETS[animName] || { durationMs: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+    const mult = OVERLAY_ANIM_SPEEDS[animSpeed] || 1.0;
+    const durationMs = Math.round(preset.durationMs * mult);
+    return {
+        name: animName,
+        durationMs,
+        durationSec: `${(durationMs / 1000).toFixed(2)}s`,
+        easing: preset.easing
+    };
+}
 
 const ALLOWED_OVERLAY_STYLES = new Set(['transparent', 'glass', 'pills', 'solid']);
 
@@ -130,7 +166,9 @@ function applyDynamicOverlaySettings(newSettings) {
     const showAvatars = isSettingEnabled(s.showAvatars, false);
     const topFade = isSettingEnabled(s.topFade, true);
     const hideBots = isSettingEnabled(s.hideBots, true);
-    const anim = s.animation && ALLOWED_OVERLAY_ANIMATIONS.has(s.animation) ? s.animation : '';
+    const rawAnim = s.animation === undefined ? 'anim-smoothUp' : s.animation;
+    const anim = rawAnim && ALLOWED_OVERLAY_ANIMATIONS.has(rawAnim) ? rawAnim : '';
+    const animSpeed = (s.animSpeed && Object.prototype.hasOwnProperty.call(OVERLAY_ANIM_SPEEDS, s.animSpeed)) ? s.animSpeed : 'normal';
 
     ensureOverlayFontLoaded(fontFamily);
 
@@ -394,15 +432,15 @@ function applyDynamicOverlaySettings(newSettings) {
     }
 
     if (anim) {
-        const animTiming = anim === 'anim-smoothUp'
-            ? '0.28s cubic-bezier(0.22, 1, 0.36, 1)'
-            : '0.38s cubic-bezier(0.175, 0.885, 0.32, 1.15)';
-        styleCss += `
-            .tiktok-message, .kick-message, .twitch-message, .eventcontainer > div, .kick-gifted-sub, .kick-gifted-sub-item {
-                animation: ${anim} ${animTiming} forwards !important;
-                will-change: transform, opacity;
-            }
-        `;
+        const spec = getOverlayAnimationSpec(anim, animSpeed);
+        if (spec) {
+            styleCss += `
+                .eventcontainer > div.chat-msg-entering {
+                    animation: ${spec.name} ${spec.durationSec} ${spec.easing} both !important;
+                    will-change: transform, opacity;
+                }
+            `;
+        }
     }
 
     $('body').removeClass('hide-tiktok-likes hide-tiktok-follows hide-tiktok-joins');
@@ -441,7 +479,7 @@ function toggleOverlayPanel() {
         body.style.display = 'block';
         if (icon) icon.style.transform = 'rotate(180deg)';
         loadOverlayPanelFonts();
-        renderOverlayLivePreview();
+        renderOverlayLivePreview(null, true);
     } else {
         body.style.display = 'none';
         if (icon) icon.style.transform = 'rotate(0deg)';
@@ -497,7 +535,8 @@ function collectOverlaySettingsFromForm() {
         emoteSize: document.getElementById('overlayEmoteSize')?.value || '1.55em',
         messageSpacing: document.getElementById('overlayMessageSpacing')?.value || 'normal',
         textShadowPreset: document.getElementById('overlayTextShadow')?.value || 'crisp',
-        animation: document.getElementById('overlayAnimation')?.value || '',
+        animation: document.getElementById('overlayAnimation')?.value ?? 'anim-smoothUp',
+        animSpeed: document.getElementById('overlayAnimSpeed')?.value || 'normal',
         disappear: document.getElementById('overlayDisappear')?.value || '0',
         showPlatformIcons: document.getElementById('overlayShowPlatformIcons')?.checked ? '1' : '0',
         showBadges: document.getElementById('overlayShowBadges')?.checked ? '1' : '0',
@@ -511,7 +550,7 @@ function collectOverlaySettingsFromForm() {
     };
 }
 
-function renderOverlayLivePreview(settings) {
+function renderOverlayLivePreview(settings, animatePreview = false) {
     const preview = document.getElementById('overlayLivePreview');
     if (!preview) return;
     const s = settings || collectOverlaySettingsFromForm();
@@ -525,6 +564,7 @@ function renderOverlayLivePreview(settings) {
     const showAvatars = isSettingEnabled(s.showAvatars, false);
     const emoteSize = s.emoteSize && ALLOWED_EMOTE_SIZES.has(s.emoteSize) ? s.emoteSize : '1.55em';
     const sp = OVERLAY_SPACING_PRESETS[s.messageSpacing] || OVERLAY_SPACING_PRESETS.normal;
+    const animSpec = animatePreview ? getOverlayAnimationSpec(s.animation, s.animSpeed) : null;
 
     // Clamp preview font size slightly so XX-Large still fits nicely inside the compact preview box
     const sizeScaleMap = {
@@ -557,6 +597,10 @@ function renderOverlayLivePreview(settings) {
         rowBase = `padding:${sp.cardPad};margin:${sp.margin};border-radius:8px;background:${hexToRgba(rawBg, 0.94)};border:1px solid rgba(255,255,255,0.08);box-shadow:0 2px 8px rgba(0,0,0,0.4);`;
     }
 
+    const rowAnimStyle = (idx) => animSpec
+        ? `animation:${animSpec.name} ${animSpec.durationSec} ${animSpec.easing} ${idx * 110}ms both;`
+        : '';
+
     const sampleBroadcaster = 'https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/3';
     const sampleMod = 'https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/3';
     const sampleEmote = 'https://static-cdn.jtvnw.net/emoticons/v2/425618/default/dark/3.0';
@@ -564,14 +608,14 @@ function renderOverlayLivePreview(settings) {
     const emoteInlineStyle = `height:${emoteSize};width:auto;vertical-align:-0.32em;margin:0 0.08em;`;
 
     preview.innerHTML = `
-        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#9146FF')}">
+        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#9146FF')}${rowAnimStyle(0)}">
             <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#9146FF', 'L')}<span class="chat-badges" style="${badgeStyle}"><img src="${sampleBroadcaster}" class="twitch-badge-icon" alt="broadcaster" onerror="this.style.display='none'"><img src="${sampleMod}" class="twitch-badge-icon" alt="mod" onerror="this.style.display='none'"></span><b class="chat-username" style="color:#58a6ff;text-shadow:${shadow};">Lazesk:</b><span style="${textStyle}">Chat overlay looks super crisp <img src="${sampleEmote}" alt="LUL" style="${emoteInlineStyle}" onerror="this.style.display='none'"></span>
         </div>
-        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#53FC18')}">
+        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#53FC18')}${rowAnimStyle(1)}">
             <span class="chat-reply-header" style="text-shadow:${shadow};"><span class="chat-reply-arrow">↩</span><span class="chat-reply-user" style="color:#7bff4d;">@Lazesk</span><span class="chat-reply-preview">Chat overlay looks super crisp</span></span>
             <span style="${iconStyle}">${PLATFORM_SVG.kick}</span>${avatarHtml('#16a34a', 'K')}<b class="chat-username" style="color:#53FC18;text-shadow:${shadow};">KickViewer:</b><span style="${textStyle}">Logos, badges &amp; replies are razor sharp</span>
         </div>
-        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#22d3ee')}">
+        <div class="preview-chat-row" style="${rowBase.replace('ACCENT', '#22d3ee')}${rowAnimStyle(2)}">
             <div class="chat-event-tags-row"><span class="chat-event-tag chat-tag-first">✨ First-Time Chatter</span></div>
             <span style="${iconStyle}">${PLATFORM_SVG.twitch}</span>${avatarHtml('#22d3ee', 'N')}<b class="chat-username" style="color:#7eeeff;text-shadow:${shadow};">NewViewer:</b><span style="${textStyle}">First time here, W stream 🔥</span>
         </div>
@@ -579,12 +623,24 @@ function renderOverlayLivePreview(settings) {
 }
 window.renderOverlayLivePreview = renderOverlayLivePreview;
 
-function saveOverlaySettings() {
+function replayOverlayPreviewAnimation() {
+    const s = collectOverlaySettingsFromForm();
+    if (!s.animation) {
+        if (typeof showNotification === 'function') {
+            showNotification('Pick an animation style first to preview it!', 'info');
+        }
+        return;
+    }
+    renderOverlayLivePreview(s, true);
+}
+window.replayOverlayPreviewAnimation = replayOverlayPreviewAnimation;
+
+function saveOverlaySettings(replayAnim = false) {
     if (!document.getElementById('overlayBgColor')) return;
     updateBgColorFromToggle();
 
     const settings = collectOverlaySettingsFromForm();
-    renderOverlayLivePreview(settings);
+    renderOverlayLivePreview(settings, replayAnim === true);
 
     try {
         localStorage.setItem('overlaySettings', JSON.stringify(settings));
@@ -639,6 +695,9 @@ function loadOverlaySettings() {
                 document.getElementById('overlayTextShadow').value = settings.textShadowPreset;
             }
             if (settings.animation !== undefined) document.getElementById('overlayAnimation').value = settings.animation;
+            if (settings.animSpeed && document.getElementById('overlayAnimSpeed')) {
+                document.getElementById('overlayAnimSpeed').value = settings.animSpeed;
+            }
             if (settings.disappear !== undefined) document.getElementById('overlayDisappear').value = settings.disappear;
 
             const setCheck = (id, val, defVal) => {
