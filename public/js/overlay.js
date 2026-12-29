@@ -75,6 +75,99 @@ const OVERLAY_SHADOW_PRESETS = {
 
 const GOOGLE_OVERLAY_FONTS = ['Inter', 'Roboto', 'Outfit', 'Poppins', 'Nunito', 'Montserrat', 'Oswald', 'Bebas Neue'];
 
+const FONT_NAME_TO_FAMILY = {
+    inter: "'Inter', sans-serif",
+    roboto: "'Roboto', sans-serif",
+    outfit: "'Outfit', sans-serif",
+    poppins: "'Poppins', sans-serif",
+    nunito: "'Nunito', sans-serif",
+    montserrat: "'Montserrat', sans-serif",
+    oswald: "'Oswald', sans-serif",
+    'bebas neue': "'Bebas Neue', cursive",
+    georgia: 'Georgia, serif'
+};
+
+function normalizeHexParam(val) {
+    if (!val || typeof val !== 'string') return '';
+    const trimmed = val.trim();
+    if (/^[0-9a-fA-F]{6}$/.test(trimmed)) return '#' + trimmed;
+    return trimmed;
+}
+
+function normalizeFontParam(val) {
+    if (!val || typeof val !== 'string') return '';
+    const trimmed = val.trim();
+    if (ALLOWED_OVERLAY_FONTS.has(trimmed)) return trimmed;
+    const key = trimmed.replace(/['"]/g, '').split(',')[0].trim().toLowerCase();
+    return FONT_NAME_TO_FAMILY[key] || '';
+}
+
+function normalizeAnimParam(val) {
+    if (val === undefined || val === null) return undefined;
+    const trimmed = String(val).trim();
+    if (!trimmed || trimmed === 'none') return '';
+    if (ALLOWED_OVERLAY_ANIMATIONS.has(trimmed)) return trimmed;
+    const prefixed = 'anim-' + trimmed;
+    if (ALLOWED_OVERLAY_ANIMATIONS.has(prefixed)) return prefixed;
+    return undefined;
+}
+
+/**
+ * Expands compact OBS URL params (style, bg, color, font, size, emote, space, shadow, anim, speed,
+ * icons, badges, avatars, fade, chats, likes, follows, joins) into canonical setting keys while
+ * staying 100% compatible with legacy long query params.
+ */
+function normalizeOverlaySettings(raw) {
+    if (!raw || typeof raw !== 'object') return {};
+    const out = Object.assign({}, raw);
+
+    if (out.cardStyle === undefined && out.style !== undefined && ALLOWED_OVERLAY_STYLES.has(out.style)) {
+        out.cardStyle = out.style;
+    }
+    if (out.bgColor === undefined && out.bg !== undefined) {
+        out.bgColor = normalizeHexParam(out.bg);
+    } else if (out.bgColor !== undefined) {
+        out.bgColor = normalizeHexParam(out.bgColor);
+    }
+    if (out.fontColor === undefined && out.color !== undefined) {
+        out.fontColor = normalizeHexParam(out.color);
+    } else if (out.fontColor !== undefined) {
+        out.fontColor = normalizeHexParam(out.fontColor);
+    }
+    if (out.fontFamily === undefined && out.font !== undefined) {
+        const mapped = normalizeFontParam(out.font);
+        if (mapped) out.fontFamily = mapped;
+    } else if (out.fontFamily !== undefined) {
+        const mapped = normalizeFontParam(out.fontFamily);
+        if (mapped) out.fontFamily = mapped;
+    }
+    if (out.fontSize === undefined && out.size !== undefined) out.fontSize = out.size;
+    if (out.emoteSize === undefined && out.emote !== undefined) out.emoteSize = out.emote;
+    if (out.messageSpacing === undefined && out.space !== undefined) out.messageSpacing = out.space;
+    if (out.textShadowPreset === undefined && out.shadow !== undefined) out.textShadowPreset = out.shadow;
+
+    if (out.animation !== undefined) {
+        const norm = normalizeAnimParam(out.animation);
+        if (norm !== undefined) out.animation = norm;
+    } else if (out.anim !== undefined) {
+        const norm = normalizeAnimParam(out.anim);
+        if (norm !== undefined) out.animation = norm;
+    }
+    if (out.animSpeed === undefined && out.speed !== undefined) out.animSpeed = out.speed;
+
+    if (out.showPlatformIcons === undefined && out.icons !== undefined) out.showPlatformIcons = out.icons;
+    if (out.showBadges === undefined && out.badges !== undefined) out.showBadges = out.badges;
+    if (out.showAvatars === undefined && out.avatars !== undefined) out.showAvatars = out.avatars;
+    if (out.topFade === undefined && out.fade !== undefined) out.topFade = out.fade;
+    if (out.showChats === undefined && out.chats !== undefined) out.showChats = out.chats;
+    if (out.showLikes === undefined && out.likes !== undefined) out.showLikes = out.likes;
+    if (out.showFollows === undefined && out.follows !== undefined) out.showFollows = out.follows;
+    if (out.showJoins === undefined && out.joins !== undefined) out.showJoins = out.joins;
+
+    return out;
+}
+window.normalizeOverlaySettings = normalizeOverlaySettings;
+
 function sanitizeCssSize(val) {
     if (!val || typeof val !== 'string') return '';
     return /^\d+(?:\.\d+)?(?:px|em|rem|%)$/.test(val.trim()) ? val.trim() : '';
@@ -140,8 +233,11 @@ function ensureOverlayFontLoaded(fontFamily) {
  */
 function applyDynamicOverlaySettings(newSettings) {
     if (!isObsOverlayPage()) return;
+    const base = normalizeOverlaySettings(window.settings || {});
     if (newSettings && typeof newSettings === 'object') {
-        window.settings = Object.assign({}, window.settings || {}, newSettings);
+        window.settings = Object.assign(base, normalizeOverlaySettings(newSettings));
+    } else {
+        window.settings = base;
     }
 
     const s = window.settings || {};
@@ -646,6 +742,12 @@ function saveOverlaySettings(replayAnim = false) {
         localStorage.setItem('overlaySettings', JSON.stringify(settings));
     } catch (e) {}
 
+    const urlBox = document.getElementById('overlayUrlBox');
+    if (urlBox && urlBox.style.display !== 'none') {
+        const built = buildOverlayUrl();
+        if (built.hasChannel) urlBox.textContent = built.url;
+    }
+
     if (window.connection && window.connection.socket) {
         window.connection.socket.emit('updateOverlaySettings', settings);
     }
@@ -747,16 +849,57 @@ function buildOverlayUrl() {
     } catch (e) {}
 
     const params = [];
-    if (tiktokUsername) params.push('username=' + encodeURIComponent(tiktokUsername));
-    if (kickChannel) params.push('kick=' + encodeURIComponent(kickChannel));
-    if (twitchChannel) params.push('twitch=' + encodeURIComponent(twitchChannel));
+    const add = (k, v) => params.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
 
-    const settings = collectOverlaySettingsFromForm();
-    for (const [key, val] of Object.entries(settings)) {
-        if (key !== 'bgColorHex' && val !== undefined && val !== null) {
-            params.push(encodeURIComponent(key) + '=' + encodeURIComponent(val));
+    if (tiktokUsername) add('username', tiktokUsername);
+    if (kickChannel) add('kick', kickChannel);
+    if (twitchChannel) add('twitch', twitchChannel);
+
+    const s = collectOverlaySettingsFromForm();
+    const cardStyle = resolveCardStyle(s);
+    if (cardStyle !== 'glass') add('style', cardStyle);
+
+    if (cardStyle !== 'transparent') {
+        const bgHex = String(s.bgColorHex || s.bgColor || '#141622').trim().toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(bgHex) && bgHex !== '#141622') {
+            add('bg', bgHex.slice(1));
         }
     }
+
+    const fontHex = String(s.fontColor || '#ffffff').trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(fontHex) && fontHex !== '#ffffff') {
+        add('color', fontHex.slice(1));
+    }
+
+    const fontShort = String(s.fontFamily || "'Inter', sans-serif").replace(/['"]/g, '').split(',')[0].trim();
+    if (fontShort && fontShort.toLowerCase() !== 'inter') add('font', fontShort);
+
+    if (s.fontSize && s.fontSize !== '1.3em') add('size', s.fontSize);
+    if (s.emoteSize && s.emoteSize !== '1.55em') add('emote', s.emoteSize);
+    if (s.messageSpacing && s.messageSpacing !== 'normal') add('space', s.messageSpacing);
+    if (s.textShadowPreset && s.textShadowPreset !== 'crisp') add('shadow', s.textShadowPreset);
+
+    if (s.animation === '') {
+        add('anim', 'none');
+    } else if (s.animation && s.animation !== 'anim-smoothUp') {
+        add('anim', s.animation.replace(/^anim-/, ''));
+    }
+    if (s.animation !== '' && s.animSpeed && s.animSpeed !== 'normal') {
+        add('speed', s.animSpeed);
+    }
+
+    if (s.disappear && String(s.disappear) !== '0') add('disappear', s.disappear);
+
+    // Only include toggles when changed from default
+    if (s.showPlatformIcons === '0') add('icons', '0');
+    if (s.showBadges === '0') add('badges', '0');
+    if (s.showAvatars === '1') add('avatars', '1');
+    if (s.topFade === '0') add('fade', '0');
+    if (s.hideBots === '0') add('hideBots', '0');
+    if (s.showChats === '0') add('chats', '0');
+    if (s.showLikes === '0') add('likes', '0');
+    if (s.showFollows === '0') add('follows', '0');
+    if (s.showJoins === '0') add('joins', '0');
 
     return {
         url: window.location.origin + '/obs.html?' + params.join('&'),
@@ -793,3 +936,8 @@ function copyOverlayUrl() {
 }
 window.copyOverlayUrl = copyOverlayUrl;
 window.generateOverlay = copyOverlayUrl;
+
+// Normalize compact query params on obs.html immediately on load so utils/chat/platforms read canonical keys
+if (typeof isObsOverlayPage === 'function' && isObsOverlayPage() && window.settings) {
+    window.settings = normalizeOverlaySettings(window.settings);
+}
